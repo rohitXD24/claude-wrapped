@@ -1,0 +1,124 @@
+{
+ "theme": "glass",
+ "format": "webm",
+ "formats": [
+  "webm"
+ ],
+ "sounds": [
+  {
+   "name": "bed",
+   "file": "bed.webm",
+   "files": [
+    "bed.webm"
+   ],
+   "sound": "bed/playful",
+   "dur_s": 16.0,
+   "lufs_max": -24.0,
+   "loop": true,
+   "ok": true,
+   "pitch": "D3"
+  },
+  {
+   "name": "bed_roast",
+   "file": "bed_roast.webm",
+   "files": [
+    "bed_roast.webm"
+   ],
+   "sound": "bed/8bit",
+   "dur_s": 15.238,
+   "lufs_max": -24.0,
+   "loop": true,
+   "ok": true,
+   "pitch": "D3"
+  },
+  {
+   "name": "whoosh",
+   "file": "whoosh.webm",
+   "files": [
+    "whoosh.webm"
+   ],
+   "sound": "whoosh/soft",
+   "dur_s": 0.303,
+   "lufs_max": -18.3,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 3,
+    "recording": "recording 1 of 3"
+   }
+  },
+  {
+   "name": "pop",
+   "file": "pop.webm",
+   "files": [
+    "pop.webm"
+   ],
+   "sound": "thump/appear",
+   "dur_s": 0.06,
+   "lufs_max": -23.5,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 3,
+    "of": 8,
+    "recording": "recording 3 of 8"
+   }
+  },
+  {
+   "name": "tada",
+   "file": "tada.webm",
+   "files": [
+    "tada.webm"
+   ],
+   "sound": "win/fanfare",
+   "dur_s": 1.0,
+   "lufs_max": -15.3,
+   "loop": false,
+   "ok": true,
+   "pitch": "D5"
+  },
+  {
+   "name": "right",
+   "file": "right.webm",
+   "files": [
+    "right.webm"
+   ],
+   "sound": "success/rise",
+   "dur_s": 0.884,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true,
+   "pitch": "D4"
+  },
+  {
+   "name": "wrong",
+   "file": "wrong.webm",
+   "files": [
+    "wrong.webm"
+   ],
+   "sound": "error/knock",
+   "dur_s": 0.675,
+   "lufs_max": -18.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "roast",
+   "file": "roast.webm",
+   "files": [
+    "roast.webm"
+   ],
+   "sound": "rim/shot",
+   "dur_s": 0.736,
+   "lufs_max": -19.4,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 3,
+    "of": 4,
+    "recording": "recording 3 of 4"
+   }
+  }
+ ]
+}
