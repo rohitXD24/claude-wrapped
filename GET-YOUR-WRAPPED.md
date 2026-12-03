@@ -24,6 +24,11 @@
    - the headline numbers from the summary (active days, prompts, tokens, API value, personality)
    - where the file is
    - the controls: tap or arrow keys to move, hold to pause, the 🔥 button for roast mode, sound on
-6. **If they want to post it publicly,** offer to rerun it with `--hide-projects` (this leaves project and session names out). Remind them that **Share this story** on the last slide saves a 1080×1920 image, which is the easiest thing to post.
+6. **If they want to post it publicly,** offer to rerun it with `--hide-projects` (this leaves project names, session titles and most-used words out). Remind them that **Share this story** on the last slide saves a 1080×1920 image, which is the easiest thing to post.
+
+7. **Keep it private.** The page and every number in it belong to the user.
+   - Don't upload, post, email or message the page, the image or any of its numbers anywhere, and don't put them in a repository, unless the user clearly asks you to.
+   - Don't open or read their session files yourself. The script reads them locally and only counts things.
+   - Nothing about their prompts or code goes into the page. If they post it, remind them of `--hide-projects`.
 
 From then on, the user can type `/claude-wrapped` in Claude Code (or ask Codex for their Wrapped) any time to make a fresh one.
