@@ -486,8 +486,7 @@ add("#1c1c1c", "#c3b4ff", `${auraHTML("both")}
   <div class="grow"></div>
   <div class="eyebrow in" style="--d:0">${name ? name + "'s" : "Your"} ${yearLabel()}</div>
   <div class="h h1 in fit" style="--d:1;margin-top:3cqw;text-shadow:0 0 6cqw color-mix(in srgb, currentColor 45%, transparent)">Claude<br>Wrapped</div>
-  <p class="p in" style="--d:2;margin-top:6cqw;color:#f4f1ea">${D.sessions} sessions, ${fmt(D.prompts)} prompts and a frankly unreasonable number of tokens later, here's the year you and Claude had.</p>
-  <div class="small in" style="--d:3;margin-top:3cqw">From your ${SRC_NAMES} history, ${dateName(D.range[0])} to ${dateName(D.range[1])}.</div>
+  <p class="p in" style="--d:2;margin-top:6cqw;color:#f4f1ea">${D.sessions} sessions · ${fmt(D.prompts)} prompts</p>
   <div class="modepick in" style="--d:4">
     <button class="nice" data-mode="nice">Keep it nice</button>
     <button class="hot" data-mode="roast">${FLAME.replace("<svg", '<svg style="width:4.4cqw;height:4.4cqw;vertical-align:-.7cqw;margin-right:1cqw"')}Roast me</button>
@@ -499,15 +498,10 @@ add("#1c1c1c", "#c3b4ff", `${auraHTML("both")}
 ROAST = () => `${D.activeDays} days, best streak ${D.streak}. You see Claude more than some of your friends.`;
 add("#1b2016", "#dcf26a", `${auraHTML("top")}
   <div class="eyebrow in" style="--d:0">${dateName(D.range[0])} — ${dateName(D.range[1])}</div>
-  <div class="h h2 in" style="--d:1;margin-top:4cqw">You and Claude showed up together on</div>
-  <div class="big pop" style="--d:2;margin-top:5cqw">${N(D.activeDays)}</div>
-  <div class="h h3 in" style="--d:3">different days.</div>
   <div class="grow"></div>
-  <div class="row in" style="--d:4">
-    <div><div class="mid" style="font-size:9cqw">${N(D.sessions)}</div><div class="small" style="opacity:.75">sessions</div></div>
-    <div><div class="mid" style="font-size:9cqw">${N(Math.round(D.hours))}</div><div class="small" style="opacity:.75">hours of real work</div></div>
-    <div><div class="mid" style="font-size:9cqw">${N(D.streak)}</div><div class="small" style="opacity:.75">days in a row, your best streak</div></div>
-  </div>`);
+  <div class="big pop" style="--d:2">${N(D.activeDays)}</div>
+  <div class="h h3 in" style="--d:3;margin-top:3cqw">days together · best streak ${D.streak} in a row</div>
+  <div class="grow"></div>`);
 
 // 3 Conversation
 ROAST = () => `Claude sent ${Math.round(D.replies / Math.max(D.prompts, 1))} messages for every one of yours. It really doesn't know when to stop.`;
@@ -519,29 +513,7 @@ add("#1c1c1c", "#ff8f7e", `${auraHTML("bottom")}
   <div class="h h2 in" style="--d:4;margin-top:9cqw">Claude answered</div>
   <div class="mid pop" style="--d:5;margin-top:2cqw">${N(D.replies)}</div>
   <div class="h h3 in" style="--d:6">times.</div>
-  <div class="grow"></div>
-  ${D.subagentReplies ? `<p class="p in" style="--d:7">${fmt(D.subagentReplies)} of those came from subagents working in the background.</p>` : ""}`);
-
-// 3a Claude vs. Codex (only when both were used)
-if (HAS_CLAUDE && HAS_CODEX) {
-  const cp = SRC["Claude Code"].prompts, xp = SRC["Codex"].prompts, tot = Math.max(cp + xp, 1);
-  const cShare = Math.round(cp * 100 / tot), xShare = 100 - cShare;
-  ROAST = () => cShare >= 50 ? `You cheated on Claude with Codex ${fmt(xp)} times. It knows.`
-    : `More Codex than Claude? Awkward. This is literally Claude Wrapped.`;
-  add("#1c1c1c", "#80ead4", `${auraHTML("both")}
-  <div class="eyebrow in" style="--d:0">Claude vs. Codex</div>
-  <div class="h h2 in" style="--d:1;margin-top:4cqw">${cShare >= 50 ? "Claude was the main one." : "Codex got more of you."}</div>
-  <div class="vs" style="margin-top:8cqw">
-    <div class="pop" style="--d:2"><div class="v">${cShare}%</div><div class="k">Claude Code<br>${fmt(cp)} prompts</div></div>
-    <div class="pop" style="--d:3"><div class="v">${xShare}%</div><div class="k">Codex<br>${fmt(xp)} prompts</div></div>
-  </div>
-  <div class="stack in" style="--d:4">${[[cShare, "#80ead4"], [xShare, "#c3b4ff"]].map(([w, c]) => `<i style="background:${c}" data-w="${Math.max(w, 1.5)}"></i>`).join("")}</div>
-  <div class="grow"></div>
-  <div class="facts">
-    <div class="in" style="--d:5">${fmt(SRC["Claude Code"].sessions)} Claude Code sessions, ${fmt(SRC["Codex"].sessions)} in Codex.</div>
-    <div class="in" style="--d:6">Tokens: <b>${short(SRC["Claude Code"].tokens)}</b> on Claude, <b>${short(SRC["Codex"].tokens)}</b> on Codex.</div>
-  </div>`, { onEnter: el => el.querySelectorAll(".stack i").forEach(i => i.style.width = i.dataset.w + "%") });
-}
+  <div class="grow"></div>`);
 
 // 3b How you talk
 ROAST = () => (D.phrases.thanks || 0) === 0 && (D.phrases.please || 0) > 0
@@ -550,27 +522,40 @@ ROAST = () => (D.phrases.thanks || 0) === 0 && (D.phrases.please || 0) > 0
   : `No please, no thanks. Straight to business. Cold.`;
 const ph = D.phrases || {};
 const thanks = ph.thanks || 0, please = ph.please || 0;
-const politeLine = thanks === 0 && please > 0 ? "…and <b>thank you</b> zero times. Claude isn't keeping score. (It is a little.)"
-  : thanks > please * 2 ? "You thank Claude more than you ask nicely. Gold-star manners."
+const politeLine = thanks === 0 && please > 0 ? "…and <b>thank you</b> zero times."
+  : thanks > please * 2 ? "You thank more than you ask. Gold star."
   : "Polite. Mostly.";
 const exLine = D.exclaims === 0 ? "Not one exclamation mark all year. Calm, unbothered energy."
   : D.exclaims > 200 ? `${fmt(D.exclaims)} exclamation marks!!! Someone's excited.` : `${fmt(D.exclaims)} exclamation marks. Measured enthusiasm.`;
 if (D.promptWords) add("#221a22", "#ffa3d4", `${auraHTML("right")}
-  <div class="eyebrow in" style="--d:0">How you talk to Claude</div>
-  <div class="h h2 in" style="--d:1;margin-top:4cqw">Manners check.</div>
+  <div class="eyebrow in" style="--d:0">Manners check</div>
+  <div class="grow"></div>
   <div class="vs">
     <div class="pop" style="--d:2"><div class="v">${N(please)}</div><div class="k">prompts with “please”</div></div>
     <div class="pop" style="--d:3"><div class="v">${N(thanks)}</div><div class="k">prompts with “thanks”</div></div>
   </div>
   <p class="p in" style="--d:4;margin-top:4cqw">${politeLine}</p>
   <div class="grow"></div>
-  <div class="facts">
-    <div class="in" style="--d:5">Your typical prompt: <b>${fmt(D.typicalPromptWords)} words</b>. Your longest: <b>${fmt(D.longestPrompt)}</b>.</div>
-    <div class="in" style="--d:6"><b>${fmt(D.questions)}</b> of your prompts were questions.</div>
-    ${D.openers[0] ? `<div class="in" style="--d:7">Favourite first word: <b>“${esc(D.openers[0].name)}”</b>, ${fmt(D.openers[0].count)} times.</div>` : ""}
-    <div class="in" style="--d:8">${exLine}</div>
-  </div>
   ${thanks === 0 && please > 0 ? sticker("Rude?<br>Efficient.", "", "", "left:1.5cqw;top:15cqw;color:#dcf26a;width:19cqw;height:19cqw", -12, 1.3) : ""}`);
+
+// 3b2 How you type
+const TW = (D.topWords || []).slice(0, 6);
+ROAST = () => TW[0] ? `“${TW[0].name}”, ${fmt(TW[0].count)} times. That's basically your whole personality.`
+  : `Your prompts are ${fmt(D.typicalPromptWords)} words long. Short and bossy.`;
+if (D.promptWords) add("#1a1a26", "#c3b4ff", `${auraHTML("left")}
+  <div class="eyebrow in" style="--d:0">How you type</div>
+  <div class="big pop" style="--d:1;margin-top:6cqw">${N(D.typicalPromptWords)}</div>
+  <div class="h h3 in" style="--d:2">words in a typical prompt</div>
+  <div class="facts" style="margin-top:7cqw">
+    <div class="in" style="--d:3">Longest: <b>${fmt(D.longestPrompt)} words</b></div>
+    <div class="in" style="--d:4"><b>${fmt(D.questions)}</b> of your prompts were questions</div>
+    ${D.openers[0] ? `<div class="in" style="--d:5">You open with <b>“${esc(D.openers[0].name)}”</b>, ${fmt(D.openers[0].count)} times</div>` : ""}
+  </div>
+  ${TW.length ? `<div class="h h3 in" style="--d:6;margin-top:7cqw">Words you use most</div>
+  <div class="chips in" style="--d:7">${TW.map((w, i) => i === 0
+    ? `<span class="chip" style="background:currentColor"><span style="color:#1c1c1c">${esc(w.name)} × ${fmt(w.count)}</span></span>`
+    : `<span class="chip">${esc(w.name)} × ${fmt(w.count)}</span>`).join("")}</div>` : ""}
+  <div class="grow"></div>`);
 
 // 3c Patience
 ROAST = () => D.stops > 10 ? `${fmt(D.stops)} times you hit stop mid-sentence. Rude.`
@@ -581,10 +566,6 @@ if (D.stops + again + hype > 5) add("#1c1c1c", "#ffd56b", `${auraHTML("diag")}
   <div class="h h2 in" style="--d:1;margin-top:4cqw">You slammed the stop button</div>
   <div class="big pop" style="--d:2;margin-top:4cqw">${N(D.stops)}</div>
   <div class="h h3 in" style="--d:3">times.</div>
-  <div class="facts" style="margin-top:9cqw">
-    <div class="in" style="--d:4">You typed <b>“try again”</b> or <b>“still not working”</b> ${fmt(again)} times.</div>
-    <div class="in" style="--d:5">You called something <b>perfect, amazing</b> or <b>great</b> ${fmt(hype)} times.</div>
-  </div>
   <div class="grow"></div>
   <div class="h h3 in" style="--d:6">${again > hype ? "Verdict: a tough crowd. Claude respects it." : "Verdict: easy to please. Claude appreciates it."}</div>`);
 
@@ -610,8 +591,6 @@ if (swearN + hurry + sorry > 3) add("#1c1c1c", "#ff7a6e", `${auraHTML("low")}
   <div class="grow"></div>
   <div class="facts">
     ${hurry ? `<div class="in" style="--d:5">You told Claude to <b>hurry up</b> ${fmt(hurry)} times. Very <b>“bro just do it please”</b> of you.</div>` : ""}
-    ${sorry ? `<div class="in extra" style="--d:6">You said <b>sorry</b> to Claude ${fmt(sorry)} times. Balance restored. Sort of.</div>` : ""}
-    ${please ? `<div class="in extra" style="--d:7">And <b>please</b> ${fmt(please)} times, so it evens out.</div>` : ""}
   </div>
   ${swearN > 10 ? sticker("Bleep!", "", "", "right:3cqw;top:56cqw;color:#ff7a6e;width:21cqw;height:21cqw", 12, 1.3) : ""}`);
 
@@ -624,12 +603,9 @@ add("#141a1f", "#80ead4", `${auraHTML("top")}
   <div class="big pop" style="--d:2;margin-top:4cqw">${N(tok.total, "short")}</div>
   <div class="h h3 in" style="--d:3">tokens.</div>
   <div class="stack in" style="--d:4">${parts.map(([, v, c]) => `<i style="background:${c}" data-w="${Math.max(v / tok.total * 100, v ? 1.5 : 0)}"></i>`).join("")}</div>
-  <div class="legend in" style="--d:5">${parts.map(([l, v, c]) => `<span><b style="background:${c}"></b>${l} · ${short(v)}</span>`).join("")}</div>
   <div class="grow"></div>
   <div class="facts">
     <div class="in" style="--d:6">Claude wrote about <b>${short(D.wordsWritten)} words</b> for you${D.novels >= 1 ? `, roughly <b>${fmt(D.novels)} novels</b>` : ""}.</div>
-    ${D.wordsWritten > 20000 ? `<div class="in extra" style="--d:7">Printed, that's a stack of paper <b>${(D.wordsWritten / 500 * 0.1 / 1000).toFixed(1)} m</b> tall, and <b>${fmt(D.wordsWritten / 238 / 60 / 24)} days</b> of reading without sleep.</div>` : ""}
-    ${D.thinkingWords > 1000 ? `<div class="in" style="--d:8">It also <b>thought ${short(D.thinkingWords)} words</b> to itself first.</div>` : ""}
   </div>`,
   { onEnter: el => el.querySelectorAll(".stack i").forEach(i => i.style.width = i.dataset.w + "%") });
 
@@ -647,12 +623,7 @@ if (D.wordsWritten > 50000) add("#1c1c1c", "#c3b4ff", `${auraHTML("left")}
   <div class="big pop" style="--d:2;margin-top:5cqw">${workYears >= 1 ? workYears.toFixed(1) : fmt(workYears * 12)}</div>
   <div class="h h3 in" style="--d:3">${workYears >= 1 ? "years" : "months"} of full-time work, at ${TYPING_WPM} words a minute.</div>
   <div class="grow"></div>
-  <div class="facts">
-    <div class="in" style="--d:4">It's what an average person <b>says out loud in ${talkYears >= 1 ? talkYears.toFixed(1) + " years" : fmt(talkYears * 365) + " days"}</b>.</div>
-    ${D.promptWords > 5000 ? `<div class="in" style="--d:5">You typed <b>${short(D.promptWords)} words</b> to Claude${gatsbys >= 0.9 ? `: that's <b>${gatsbys >= 1.95 ? fmt(gatsbys) + " Great Gatsbys" : gatsbys >= 1.05 ? gatsbys.toFixed(1) + " Great Gatsbys" : gatsbys >= 1 ? "a whole Great Gatsby" : "almost a whole Great Gatsby"}</b>` : ""}.</div>` : ""}
-    <div class="in extra" style="--d:6">Your ${fmt(D.hours)} hours together add up to <b>${(D.hours / 40).toFixed(1)} full work weeks</b>.</div>
-  </div>
-  <p class="small in" style="--d:7;margin-top:4cqw">2,000 work hours a year. Speech: ~16,000 words a day (Mehl et al., Science 2007). Gatsby: ~47,000 words.</p>`);
+  <div class="grow"></div>`);
 
 // 5 API value, as a guessing game
 ROAST = () => `Nobody gets this right. Go on, guess.`;
@@ -668,7 +639,7 @@ add("#1b2016", "#dcf26a", `${auraHTML("diag")}
   <div class="quiz in" style="--d:2">${opts.map(o => `<button data-right="${o.right ? 1 : 0}"><span>$${fmt(o.x)}</span></button>`).join("")}</div>
   <div class="verdict" id="verdict"></div>
   <div class="grow"></div>
-  <p class="small in" style="--d:3;opacity:.75">An estimate from each reply's token counts and its model's published price, cache discounts included. It's what the same work would cost on the API, not what you paid.</p>`,
+  <p class="small in" style="--d:3;opacity:.75">API-price estimate, not what you paid.</p>`,
   { dark: true, interactive: true, hold: true, onEnter: el => {
       const q = el.querySelector(".quiz"); q.classList.remove("done");
       q.querySelectorAll("button").forEach(b => { b.classList.remove("right", "wrong"); b.onclick = e => {
@@ -701,7 +672,7 @@ const vsTitle = perDay > P90_DAY * 2 ? "Top-tier usage." : perDay > P90_DAY ? "T
 if (HAS_CLAUDE) add("#1c1c1c", "#ff8f7e", `${auraHTML("top")}
   <div class="eyebrow in" style="--d:0">You vs. other developers</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">${vsTitle}</div>
-  <p class="p in" style="--d:2;margin-top:3cqw">Per active day, your Claude Code use was worth about</p>
+  <p class="p in" style="--d:2;margin-top:3cqw">Per active day:</p>
   <div class="big pop" style="--d:3;margin-top:3cqw">${N(Math.round(perDay), "money")}</div>
   <div class="in" style="--d:4;margin-top:9cqw;position:relative;height:30cqw">
     <div style="position:absolute;left:0;right:0;top:13cqw;height:3cqw;border-radius:2cqw;background:linear-gradient(90deg,#3b8bff,#3fd8c4,#9be86a,#ffd84d,#ff8a4c,#ff4f86);box-shadow:0 0 5cqw rgba(255,138,76,.35)"></div>
@@ -713,9 +684,8 @@ if (HAS_CLAUDE) add("#1c1c1c", "#ff8f7e", `${auraHTML("top")}
       <div style="width:0;height:0;margin:0 auto;border:2cqw solid transparent;border-top-color:currentColor"></div>
     </div>
   </div>
-  <p class="p in" style="--d:6;margin-top:2cqw">${vsLine}</p>
   <div class="grow"></div>
-  <p class="small in" style="--d:7">Benchmark: Anthropic's Claude Code docs, across enterprise deployments: about $13 per developer per active day, under $30 for 90% of users. Yours is the API-price estimate over your ${D.activeDays} active days.</p>`);
+  <p class="small in" style="--d:7">Benchmark: Anthropic's Claude Code docs.</p>`);
 
 const vsShort = !HAS_CLAUDE ? "" : perDay > P90_DAY ? "More Claude per day than 9 in 10 developers"
   : perDay > AVG_DAY ? "More Claude per day than the average developer" : "Leaner than the average developer";
@@ -725,7 +695,7 @@ ROAST = () => D.models[0] ? `${esc(D.models[0].name)} wrote ${pct(D.models[0].re
 if (D.models.length) add("#221a22", "#ffa3d4", `${auraHTML("diag")}
   <div class="eyebrow in" style="--d:0">Your top models</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">${esc(D.models[0].name)} was your ride-or-die.</div>
-  ${rankList(D.models, m => m.replies, m => short(m.replies) + " replies")}
+  ${rankList(D.models.slice(0, 3), m => m.replies, m => short(m.replies) + " replies")}
   <div class="grow"></div>`);
 
 // 7 Tools
@@ -736,18 +706,17 @@ if (D.tools.length) add("#141a1f", "#80ead4", `${auraHTML("bottom")}
   <div class="eyebrow in" style="--d:0">Behind the scenes</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Claude reached for a tool</div>
   <div class="mid pop" style="--d:2;margin-top:3cqw">${N(D.toolCalls)}</div>
-  <div class="h h3 in" style="--d:3">times. Its favourites:</div>
-  ${rankList(D.tools.slice(0, 5), t => t.count, t => short(t.count))}
+  <div class="h h3 in" style="--d:3">times.</div>
+  ${rankList(D.tools.slice(0, 3), t => t.count, t => short(t.count))}
   <div class="grow"></div>
-  ${D.filesEdited ? `<p class="p in extra" style="--d:8">${fmt(D.filesEdited)} different files written or edited.</p>` : ""}`);
+  <div class="grow"></div>`);
 
 // 8 Projects
 ROAST = () => D.projects[0] ? `${esc(D.projects[0].name)} took most of Claude's year. You owe it a holiday.` : null;
 if (D.projects.length) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
   <div class="eyebrow in" style="--d:0">Where the work went</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your top projects</div>
-  <p class="small in" style="--d:1;margin-top:2cqw">out of ${D.projectCount} you touched</p>
-  ${rankList(D.projects, p => p.score, () => "")}
+  ${rankList(D.projects.slice(0, 3), p => p.score, () => "")}
   <div class="grow"></div>`);
 
 // 8b The one you kept coming back to
@@ -762,9 +731,7 @@ if (CB && CB.days >= 3) add("#221a22", "#ffa3d4", `${auraHTML("bottom")}
   <div class="h h3 in" style="--d:4">different days.</div>
   <div class="grow"></div>
   <div class="facts">
-    <div class="in extra" style="--d:5">From <b>${dateName(CB.first)}</b> to <b>${dateName(CB.last)}</b>.</div>
-    ${CB.gap >= 5 ? `<div class="in" style="--d:6">You left it alone for <b>${CB.gap} days</b> (${dateName(CB.gapFrom)} to ${dateName(CB.gapTo)}), then came right back.</div>` : ""}
-    <div class="in extra" style="--d:7">${CB.isTop ? "It was your biggest project too. Loyal." : "Not your biggest project, just the one you couldn't quit."}</div>
+    <div class="in" style="--d:5">${CB.gap >= 5 ? `You left it alone for <b>${CB.gap} days</b>, then came right back.` : CB.isTop ? "It was your biggest project too. Loyal." : "Not your biggest project, just the one you couldn't quit."}</div>
   </div>
   ${sticker("Can't<br>quit it", "", "", "right:5cqw;top:96cqw;color:#ffa3d4;width:21cqw;height:21cqw", 10, 1.3)}`);
 
@@ -772,8 +739,8 @@ if (CB && CB.days >= 3) add("#221a22", "#ffa3d4", `${auraHTML("bottom")}
 ROAST = () => `Claude has been inside ${D.mcp.length} of your other apps. It's seen things.`;
 if (D.mcp.length && D.mcp[0].count > 20) add("#1a1a26", "#c3b4ff", `${auraHTML("low")}
   <div class="eyebrow in" style="--d:0">Plugged in</div>
-  <div class="h h2 in" style="--d:1;margin-top:4cqw">Claude didn't stay in the chat. It worked inside</div>
-  ${rankList(D.mcp, m => m.count, m => short(m.count) + " calls")}
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">It worked inside</div>
+  ${rankList(D.mcp.slice(0, 6), m => m.count, m => short(m.count) + " calls")}
   <div class="grow"></div>`);
 
 // 9b Claude did your messaging
@@ -786,11 +753,9 @@ if (SENT.total) add("#1a1a26", "#c3b4ff", `${auraHTML("diag")}
   <div class="h h2 in" style="--d:1;margin-top:4cqw">It sent</div>
   <div class="big pop" style="--d:2;margin-top:4cqw">${N(SENT.total)}</div>
   <div class="h h3 in" style="--d:3">${SENT.total === 1 ? "message" : "messages"} to real people for you.</div>
-  ${rankList(SENT.apps, a => a.count, a => fmt(a.count))}
   <div class="grow"></div>
   <div class="facts">
-    ${SENT.swears ? `<div class="in" style="--d:8">And <b>swore in ${fmt(SENT.swears)}</b> of them. On your behalf.</div>`
-      : swearN ? `<div class="in" style="--d:8">Not one swear word in them. Claude kept it cleaner than you did.</div>` : ""}
+    ${SENT.apps.length ? `<div class="in" style="--d:5">Mostly <b>${esc(SENT.apps[0].name)}</b>${SENT.swears ? `, and it swore in <b>${fmt(SENT.swears)}</b> of them` : ""}.</div>` : ""}
   </div>
   ${SENT.apps.length <= 3 ? sticker("Sent<br>by AI", "", "", "right:7cqw;bottom:36cqw;color:#c3b4ff;width:22cqw;height:22cqw", 10, 1.3) : ""}`);
 
@@ -831,7 +796,7 @@ const maxM = Math.max(...D.monthly, 1);
 add("#1b2016", "#dcf26a", `${auraHTML("right")}
   <div class="eyebrow in" style="--d:0">Your year in squares</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your busiest day was ${dateName(D.busiestDay.date)}.</div>
-  <p class="p in" style="--d:2;margin-top:3cqw">${fmt(D.busiestDay.messages)} messages flew back and forth that day.</p>
+  <p class="p in" style="--d:2;margin-top:3cqw">${fmt(D.busiestDay.messages)} messages.</p>
   <div class="cal" style="grid-template-columns:repeat(${Math.ceil(days.length / 7)},1fr)">${days.map((o, k) => `<i style="--k:${k};opacity:${o.toFixed(2)}"></i>`).join("")}</div>
   <div class="grow"></div>
   <div class="months in" style="--d:3">${D.monthly.map((v, m) => `<div><i data-h="${Math.max(v / maxM * 100, v ? 4 : 1.5)}" style="opacity:${v ? 1 : .2}"></i><span>${monthNames[m]}</span></div>`).join("")}</div>`,
@@ -845,10 +810,9 @@ if (D.longestSession.hours >= 1) add("#211b17", "#ffb877", `${auraHTML("both")}
   <div class="eyebrow in" style="--d:0">The marathon</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your longest session ran</div>
   <div class="big pop" style="--d:2;margin-top:4cqw">${N(Math.round(D.longestSession.hours))}<span style="font-size:.42em;letter-spacing:-.03em"> hrs</span></div>
-  <div class="h h3 in" style="--d:3;margin-top:2cqw">of actual back-and-forth.</div>
+  <div class="h h3 in" style="--d:3;margin-top:2cqw">in one chat.</div>
   <div class="grow"></div>
-  ${D.longestSession.title ? `<div class="in" style="--d:4"><div class="small">It was called</div><div class="h h3" style="margin-top:1cqw">“${esc(D.longestSession.title)}”</div><div class="small" style="margin-top:1cqw">started ${dateName(D.longestSession.date)}</div></div>` : ""}
-  ${CH_SAME && CH.prompts ? `<div class="facts"><div class="in" style="--d:5">It was your chattiest too: <b>${fmt(CH.prompts)} prompts</b> from you, <b>${fmt(CH.replies)} replies</b> from Claude.</div></div>` : ""}`);
+  ${D.longestSession.title ? `<div class="in" style="--d:4"><div class="h h3">“${esc(D.longestSession.title)}”</div></div>` : ""}`);
 
 // 12a The chattiest chat (when it's not the marathon)
 ROAST = () => `${fmt(CH.prompts)} prompts in one chat, ${fmt(CH.replies)} replies. What a pair.`;
@@ -862,7 +826,7 @@ if (CH && !CH_SAME && CH.prompts >= 10) add("#1c1c1c", "#ffd56b", `${auraHTML("r
     <div class="pop" style="--d:5"><div class="v" style="font-size:9cqw">${short(CH.replies)}</div><div class="k">from Claude</div></div>
   </div>
   <div class="grow"></div>
-  ${CH.title ? `<div class="in" style="--d:6"><div class="small">It was called</div><div class="h h3" style="margin-top:1cqw">“${esc(CH.title)}”</div><div class="small" style="margin-top:1cqw">started ${dateName(CH.date)}</div></div>` : ""}`);
+  ${CH.title ? `<div class="in" style="--d:6"><div class="h h3">“${esc(CH.title)}”</div></div>` : ""}`);
 
 // 12b Awards
 ROAST = () => D.earliest && parseInt(D.earliest.time) >= 10 && /AM/.test(D.earliest.time)
@@ -885,7 +849,7 @@ add("#1c1c1c", "#c3b4ff", `${auraHTML("top")}
   <div class="h h2 in" style="--d:1;margin-top:4cqw">And the trophies go to…</div>
   <div class="awards">${awards.map(([ic, col, k, val, sub], i) => `<div class="award pop" style="--d:${i + 2}">
     <div class="medal" style="background:${col};color:#1c1c1c;box-shadow:0 0 4cqw ${col}88">${MEDAL[ic]}</div>
-    <div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${esc(sub)}</div></div>`).join("")}</div>
+    <div class="k">${esc(k)}</div><div class="v">${esc(val)}</div></div>`).join("")}</div>
   <div class="grow"></div>`);
 
 // 13 Archetype
@@ -911,9 +875,7 @@ add("#1c1c1c", "#f4f1ea", `${auraHTML("top")}
   </div>
   <div class="small in" style="--d:2;margin-top:2cqw">${PERS.types.length} types × ${PERS.moods.length} moods = ${PERS.types.length * PERS.moods.length} personalities</div>
   <div class="h pop" style="--d:30;margin-top:6cqw;font-size:7.8cqw;line-height:1.06;text-shadow:0 0 5cqw rgba(255,255,255,.3)">${esc(D.archetype)}</div>
-  <p class="p in" style="--d:33;margin-top:3cqw">${esc(D.archetypeLine)}</p>
-  <div class="grow"></div>
-  <div class="chips in extra" style="--d:36">${mix.filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${mixName[k]} ${v}%</span>`).join("")}</div>`,
+  <div class="grow"></div>`,
   { init: el => el.querySelectorAll(".wheel").forEach(w => pickerDraw(w, 0)),
     onEnter: el => { spinPicker(el); setTimeout(() => { if (S[cur] && S[cur].el === el) confetti(el, 90); }, 3500); } });
 
