@@ -1,0 +1,4 @@
+my-wrapped/
+claude-wrapped-*.html
+__pycache__/
+share/
