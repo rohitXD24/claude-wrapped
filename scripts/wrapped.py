@@ -278,6 +278,16 @@ _SWEAR_RE = {k: re.compile(v, re.I) for k, v in SWEARS.items()}
 PHRASES["swear"] = "|".join(f"(?:{v})" for v in SWEARS.values())
 _PHRASE_RE = {k: re.compile(v, re.I | re.M) for k, v in PHRASES.items()}
 _WORD = re.compile(r"[A-Za-z']+")
+_URL = re.compile(r"https?://\S+|www\.\S+")
+# Filler words that would top everyone's list. Words like "yes", "just", "make" stay in: they're the fun ones.
+_STOP = set("""a about above after again all also am an and any are aren't as at be because been before being below between both but by
+can can't cannot could couldn't did didn't do does doesn't doing don't down during each few for from further get got had hadn't has hasn't
+have haven't having he her here hers him his how i i'd i'll i'm i've if in into is isn't it it's its let let's me more most my nor not now of
+off on once only or other our out over own same she should so some such than that that's the their them then there there's these they this
+those through to too under until up us very was wasn't we we're were what what's when where which while who whom why will with won't would
+you you'd you're you've your yours yourself claude codex chatgpt one
+que de la el en los un una por con para es se lo le les des est pas une pour dans qui der die das und ist nicht ein ich zu den
+hai kya ko ki ka se me mein nahi bhi ye yeh toh aur ek kar karo wala hota""".split())
 OPENER_SKIP = {"i", "the", "a", "an", "and", "so", "ok", "okay", "hey", "hi", "this", "it"}
 
 
@@ -292,6 +302,10 @@ def note_prompt(S, text, ts):
         return  # only an attachment, or a slash command: no words to count
     words = _WORD.findall(text)
     S["prompt_words"] += len(words)
+    for w in _WORD.findall(_URL.sub(" ", text)):
+        w = w.lower().strip("'")
+        if len(w) >= 3 and w not in _STOP:
+            S["words"][w] += 1
     S["prompt_lengths"].append(len(words))
     S["longest_prompt"] = max(S["longest_prompt"], len(words))
     for k, rx in _PHRASE_RE.items():
@@ -331,6 +345,7 @@ def collect(root, year):
         "stops": 0,
         "phrases": collections.Counter(),
         "swears": collections.Counter(),
+        "words": collections.Counter(),
         "sent": collections.Counter(),
         "sent_swears": 0,
         "sent_ids": set(),
@@ -843,6 +858,9 @@ def summarize(S, year, name, hide_projects):
         "webLookups": S["web"],
         "toolMix": {k: round(v * 100 / total_tools) for k, v in groups.items()},
         "archetype": archetype,
+        "topWords": [] if hide_projects else [
+            {"name": (w[0] + "*" * (len(w) - 2) + w[-1]) if len(w) > 2 and _PHRASE_RE["swear"].search(w) else w, "count": c}
+            for w, c in S["words"].most_common(8)],
         "personalities": {"moods": ["Night Owl", "Early Bird", "Weekend Warrior", "Daylight"],
                           "types": [v[0] for v in archetypes.values()]},
         "archetypeLine": arch_line,
@@ -867,7 +885,7 @@ def main():
     ap.add_argument("--no-codex", action="store_true", help="leave Codex history out")
     ap.add_argument("--no-claude", action="store_true", help="leave Claude Code history out")
     ap.add_argument("--json", action="store_true", help="also print the stats as JSON")
-    ap.add_argument("--hide-projects", action="store_true", help="leave project names and session titles out")
+    ap.add_argument("--hide-projects", action="store_true", help="leave project names, session titles and your most-used words out")
     ap.add_argument("--alias", action="append", default=[], metavar="OLD=NEW",
                     help="merge a renamed project into its new name (repeatable)")
     ap.add_argument("--no-sound", action="store_true", help="leave the music and sound effects out (smaller file)")
