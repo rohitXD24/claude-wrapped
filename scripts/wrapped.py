@@ -843,6 +843,8 @@ def summarize(S, year, name, hide_projects):
         "webLookups": S["web"],
         "toolMix": {k: round(v * 100 / total_tools) for k, v in groups.items()},
         "archetype": archetype,
+        "personalities": {"moods": ["Night Owl", "Early Bird", "Weekend Warrior", "Daylight"],
+                          "types": [v[0] for v in archetypes.values()]},
         "archetypeLine": arch_line,
         "generated": dt.datetime.now().strftime("%-d %b %Y") if os.name != "nt" else dt.datetime.now().strftime("%d %b %Y"),
     }
