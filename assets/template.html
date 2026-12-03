@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Wrapped</title>
+<style>
+/*__WRAPPED_FONTS__*/
+  /* 2026 look: dark grainy cards, blurred heat-map "aura" glows, wide display type, one glowing accent colour per card */
+  :root {
+    --ink: #1c1c1c;
+    --cream: #f4f1ea;
+    --display: "Unbounded", "Arial Black", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --heat: radial-gradient(circle closest-side, #ff4f86 0%, #ff8a4c 15%, #ffd84d 29%, #9be86a 43%, #3fd8c4 56%, #3b8bff 70%, #6a4dff 83%, rgba(106,77,255,0) 100%);
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0c0c0c; color: var(--cream); font-family: var(--font); overflow: hidden;
+    -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; }
+
+  /* Stage: a 9:16 story card, full screen on phones */
+  .stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  .backdrop { position: fixed; inset: -10%; background: var(--heat) !important; background-size: 120% 120% !important;
+    background-position: center !important; filter: blur(120px); opacity: .16; }
+  .card { position: relative; width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+    max-height: 100vh; overflow: hidden; border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.6);
+    container-type: inline-size; background: var(--ink); --pulse: 0; --mx: 0; --my: 0; }
+  .card::after { content: ""; position: absolute; inset: 0; z-index: 16; pointer-events: none; background-image: var(--grain);
+    opacity: .2; mix-blend-mode: overlay; }
+  @media (max-width: 600px) { .card { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; } }
+
+  /* Aura: blurred heat-map blobs that drift, follow the finger a little and pulse with the music */
+  .aura { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0;
+    transform: translate(calc(var(--mx) * 4cqw), calc(var(--my) * 4cqw)) scale(calc(1 + var(--pulse) * .07));
+    transition: transform .25s ease-out; }
+  .aura i { position: absolute; width: var(--s); aspect-ratio: 1; background: var(--heat); border-radius: 50%;
+    filter: blur(4.5cqw) hue-rotate(var(--h, 0deg)) saturate(1.15); opacity: 0;
+    transform: translate(-50%, -50%) scale(.85); }
+  .slide.on .aura i { animation: auraIn 1.4s var(--ease-out) forwards, morph 13s ease-in-out 1.4s infinite alternate; animation-delay: var(--ad, 0s), calc(var(--ad, 0s) + 1.4s); }
+  @keyframes auraIn { to { opacity: .95; transform: translate(-50%, -50%) scale(1); } }
+  @keyframes morph {
+    0% { opacity: .95; border-radius: 50%; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    50% { border-radius: 44% 56% 52% 48% / 55% 45% 55% 45%; }
+    100% { opacity: .95; border-radius: 56% 44% 47% 53% / 46% 56% 44% 54%; transform: translate(-48%, -53%) scale(1.12) rotate(35deg); }
+  }
+
+  /* Progress bars */
+  .bars { position: absolute; z-index: 20; top: 14px; left: 14px; right: 14px; display: flex; gap: 4px; }
+  .bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; }
+  .bars i b { display: block; height: 100%; width: 0; background: rgba(255,255,255,.95); }
+  .top { position: absolute; z-index: 20; top: 26px; left: 18px; right: 18px; display: flex; align-items: center;
+    justify-content: space-between; font-size: 3.6cqw; font-weight: 600; color: var(--cream) !important; }
+  .top .who { display: flex; align-items: center; gap: 8px; padding: 1.6cqw 3.6cqw 1.6cqw 1.6cqw; border-radius: 10cqw;
+    background: rgba(28,28,28,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .top .mark { width: 6cqw; height: 6cqw; border-radius: 50%; background: #ff8a7a; color: var(--ink); display: grid; place-items: center; }
+  .top .mark svg { width: 60%; height: 60%; }
+  .top button { all: unset; cursor: pointer; width: 9cqw; height: 9cqw; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(28,28,28,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .top button:hover { background: rgba(60,60,60,.7); }
+  .top button svg { width: 48%; height: 48%; }
+
+  /* Slides: centred, one accent colour (--a) for all text */
+  .slide { position: absolute; inset: 0; padding: 24cqw 8cqw 13cqw; display: flex; flex-direction: column; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .35s ease; overflow: hidden; }
+  .slide > *:not(.aura):not(.roastbar):not(.sticker):not(.confetti) { position: relative; z-index: 1; }
+  .slide.on { opacity: 1; pointer-events: auto; }
+  .eyebrow { font-family: var(--display); font-size: 3.7cqw; font-weight: 600; letter-spacing: -.01em; }
+  .h { font-family: var(--display); font-weight: 700; letter-spacing: -.035em; line-height: 1; }
+  .h1 { font-size: 14.5cqw; line-height: .98; }
+  .h2 { font-size: 6.8cqw; line-height: 1.14; letter-spacing: -.03em; font-weight: 650; }
+  .h3 { font-family: var(--font); font-size: 6cqw; line-height: 1.15; letter-spacing: -.015em; font-weight: 700; }
+  .big { font-family: var(--display); font-size: 21cqw; font-weight: 750; letter-spacing: -.05em; line-height: 1; white-space: nowrap;
+    font-variant-numeric: tabular-nums; text-shadow: 0 0 5cqw color-mix(in srgb, currentColor 45%, transparent); }
+  .mid { font-family: var(--display); font-size: 14cqw; font-weight: 750; letter-spacing: -.05em; line-height: 1; white-space: nowrap;
+    font-variant-numeric: tabular-nums; text-shadow: 0 0 4cqw color-mix(in srgb, currentColor 40%, transparent); }
+  .fit { white-space: nowrap; }
+  .p { font-size: 4.6cqw; line-height: 1.32; font-weight: 450; max-width: 94%; margin-left: auto; margin-right: auto; }
+  .p b, .facts b { font-weight: 700; }
+  .small { font-size: 3.3cqw; line-height: 1.38; opacity: .62; font-weight: 400; }
+  .grow { flex: 1; }
+  .p, .small, .facts div, .h3, .rank, .legend, .axis, .verdict, .eyebrow { text-shadow: 0 .2cqw 2.4cqw rgba(18,18,18,.85); }
+  .row { display: flex; gap: 3cqw; justify-content: center; }
+  .row > div { flex: 1; min-width: 0; }
+
+  /* Entrance: children with .in rise in, staggered by --d */
+  .in { opacity: 0; transform: translateY(5cqw); filter: blur(1.5cqw); }
+  .slide.on .in { animation: rise .9s var(--ease-out) forwards; animation-delay: calc(var(--d, 0) * 110ms + 150ms); }
+  @keyframes rise { to { opacity: 1; transform: none; filter: none; } }
+  .pop { opacity: 0; transform: scale(.7); filter: blur(3cqw); }
+  .slide.on .pop { animation: pop 1s var(--ease-back) forwards; animation-delay: calc(var(--d, 0) * 110ms + 150ms); }
+  @keyframes pop { to { opacity: 1; transform: none; filter: none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Ranked lists: numbered, like a Top 5 */
+  .rank { list-style: none; display: flex; flex-direction: column; gap: 3cqw; margin-top: 7cqw; text-align: left; }
+  .rank li { display: grid; grid-template-columns: 8cqw 1fr auto; align-items: baseline; gap: 2cqw; }
+  .rank .n { font-family: var(--display); font-size: 5.4cqw; font-weight: 700; }
+  .rank .t { font-size: 6cqw; font-weight: 700; letter-spacing: -.015em; line-height: 1.08; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .rank .v { font-size: 3.7cqw; font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
+  .rank li:first-child .t { font-size: 7.2cqw; }
+  .rank .bar { grid-column: 2 / 4; height: 1.2cqw; border-radius: 1cqw; background: currentColor; opacity: .16; position: relative; overflow: hidden; }
+  .rank .bar u { position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor; border-radius: inherit; }
+  .slide.on .rank .bar u { transition: width 1.2s var(--ease-out); transition-delay: calc(var(--d, 0) * 110ms + 300ms); width: var(--w); }
+
+  /* Charts */
+  .hours { display: flex; align-items: flex-end; gap: .7cqw; height: 34cqw; margin-top: 6cqw; }
+  .hours i { flex: 1; border-radius: 1cqw 1cqw 0 0; background: currentColor; opacity: .25; height: 0; transition: height 1s var(--ease-out); }
+  .hours i.peak { opacity: 1; box-shadow: 0 0 4cqw currentColor; }
+  .axis { display: flex; justify-content: space-between; font-size: 3cqw; opacity: .6; margin-top: 1.5cqw; font-weight: 500; }
+  .cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: .55cqw; margin-top: 6cqw; }
+  .cal i { aspect-ratio: 1; border-radius: 50%; background: currentColor; opacity: .1; transform: scale(0); }
+  .slide.on .cal i { animation: popin .5s var(--ease-back) forwards; animation-delay: calc(var(--k) * 6ms + 250ms); }
+  @keyframes popin { to { transform: none; } }
+  .months { display: flex; align-items: flex-end; gap: 1.4cqw; height: 26cqw; margin-top: 5cqw; }
+  .months div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1cqw; height: 100%; justify-content: flex-end; }
+  .months i { width: 100%; border-radius: 1cqw; background: currentColor; height: 0; transition: height 1s var(--ease-out); }
+  .months span { font-size: 2.8cqw; font-weight: 600; opacity: .6; }
+
+  .stack { display: flex; height: 6cqw; border-radius: 4cqw; overflow: hidden; margin-top: 7cqw; gap: .6cqw; }
+  .stack i { height: 100%; width: 0; transition: width 1.2s var(--ease-out); border-radius: 1cqw; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw 4cqw; margin-top: 4cqw; font-size: 3.5cqw; font-weight: 500; text-align: left; }
+  .legend span { display: flex; align-items: center; gap: 2cqw; }
+  .legend b { width: 3cqw; height: 3cqw; border-radius: 50%; flex: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 1.6cqw; margin-top: 4cqw; justify-content: center; }
+  .chip { padding: 1.6cqw 3cqw; border-radius: 10cqw; font-size: 3.2cqw; font-weight: 600; box-shadow: inset 0 0 0 .35cqw color-mix(in srgb, currentColor 45%, transparent); }
+
+  /* Summary card */
+  .hero { position: relative; border-radius: 4cqw; overflow: hidden; padding: 5.5cqw; min-height: 54cqw; display: flex; }
+  .hero .aura { transform: none; }
+  .hero .aura i { filter: blur(3cqw) hue-rotate(var(--h, 0deg)) saturate(1.2); }
+  .hero-in { position: relative; z-index: 1; flex: 1; background: var(--ink); border-radius: 2.5cqw; padding: 5cqw 4cqw;
+    display: flex; flex-direction: column; justify-content: center; gap: 3cqw; box-shadow: 0 2cqw 6cqw rgba(0,0,0,.35); }
+  .hero-in::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background-image: var(--grain); opacity: .18; mix-blend-mode: overlay; }
+  .hero-name { font-family: var(--display); font-size: 7.4cqw; font-weight: 700; letter-spacing: -.035em; line-height: 1.06;
+    text-shadow: 0 0 4cqw color-mix(in srgb, currentColor 40%, transparent); }
+  .hero-chip { align-self: center; font-size: 2.9cqw; white-space: nowrap; font-weight: 600; padding: 1.6cqw 3.2cqw; border-radius: 10cqw; background: currentColor; }
+  .hero-chip span { color: var(--ink); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4cqw; margin-top: 6cqw; text-align: left; }
+  .cols .k { font-size: 3.6cqw; font-weight: 500; margin-bottom: 1.6cqw; opacity: .9; }
+  .cols ol { list-style: none; display: flex; flex-direction: column; gap: 1.2cqw; }
+  .cols li { font-size: 4.6cqw; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cols li b { display: inline-block; width: 5cqw; }
+  .cols.stats { margin-top: 4.5cqw; row-gap: 3cqw; }
+  .cols .v { font-family: var(--display); font-size: 7.4cqw; font-weight: 700; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
+  .actions { display: flex; gap: 3cqw; margin-top: auto; position: relative; z-index: 30; align-items: center; justify-content: center; }
+  .btn { all: unset; cursor: pointer; text-align: center; padding: 3.8cqw 8cqw; border-radius: 10cqw; font-size: 4.2cqw; font-weight: 700; }
+  .btn.primary { background: var(--cream); color: var(--ink); }
+  .btn.ghost { box-shadow: inset 0 0 0 .4cqw currentColor; }
+  .btn.round { width: 12cqw; height: 12cqw; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.1); box-shadow: none; color: var(--cream); }
+  .btn.round svg { width: 45%; height: 45%; }
+  .btn:active { transform: scale(.97); }
+
+  /* Tap zones */
+  .tap { position: absolute; z-index: 10; top: 0; bottom: 0; }
+  .tap.l { left: 0; width: 30%; } .tap.r { right: 0; width: 70%; }
+  .toast { position: absolute; z-index: 40; left: 50%; bottom: 22cqw; transform: translate(-50%, 4cqw); opacity: 0;
+    background: var(--cream); color: var(--ink); padding: 2.6cqw 4.6cqw; border-radius: 10cqw; font-size: 3.8cqw; font-weight: 600;
+    transition: .35s var(--ease-out); pointer-events: none; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .shot { position: fixed; inset: 0; z-index: 100; background: rgba(8,8,8,.9); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 20px; color: var(--cream); }
+  .shot img { max-height: calc(100vh - 150px); max-width: 100%; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+  .shot p { font-size: 14px; font-weight: 500; opacity: .75; }
+  .shot-actions { display: flex; gap: 10px; width: min(360px, 100%); }
+  .shot .btn { flex: 1; font-size: 15px; padding: 13px 0; }
+  .shot .btn.ghost { color: var(--cream); }
+
+  /* Stickers: a glowing heat-ring badge */
+  .sticker { position: absolute; z-index: 2; width: 25cqw; height: 25cqw; display: grid; place-items: center; pointer-events: none;
+    transform: rotate(var(--rot, -12deg)) scale(0); border-radius: 50%; background: var(--ink); }
+  .sticker::before { content: ""; position: absolute; inset: -1.2cqw; border-radius: 50%; z-index: -1; filter: blur(.5cqw);
+    background: conic-gradient(#ff4f86, #ff8a4c, #ffd84d, #9be86a, #3fd8c4, #3b8bff, #6a4dff, #ff4f86); }
+  .sticker::after { content: ""; position: absolute; inset: -6cqw; border-radius: 50%; z-index: -2; background: var(--heat); filter: blur(4cqw); opacity: .55; }
+  .slide.on .sticker { animation: stick .8s var(--ease-back) forwards; animation-delay: var(--sd, .9s); }
+  .slide.on .sticker::before { animation: spin 6s linear infinite; }
+  @keyframes stick { to { transform: rotate(var(--rot, -12deg)) scale(1); } }
+  .sticker span { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); display: grid; place-items: center; font-family: var(--display); font-size: 3cqw; font-weight: 700; line-height: 1.12; text-align: center; letter-spacing: -.02em; padding: 0 2.5cqw; }
+
+  /* The personality orb */
+  .orb { position: relative; width: 40cqw; aspect-ratio: 1; margin: 8cqw auto 0; border-radius: 50%; display: grid; place-items: center; }
+  .orb i { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); }
+  .orb::before { content: ""; position: absolute; inset: -1.6cqw; border-radius: 50%; z-index: -1; filter: blur(.6cqw);
+    background: conic-gradient(#ff4f86, #ff8a4c, #ffd84d, #9be86a, #3fd8c4, #3b8bff, #6a4dff, #ff4f86); }
+  .orb::after { content: ""; position: absolute; inset: -16cqw; border-radius: 50%; z-index: -2; background: var(--heat); filter: blur(7cqw); opacity: .6;
+    transform: scale(calc(1 + var(--pulse) * .12)); }
+  .slide.on .orb::before { animation: spin 5s linear infinite; }
+  .orb svg { position: relative; width: 46%; height: 46%; filter: drop-shadow(0 0 3cqw currentColor); }
+  .slide.on .orb svg { animation: spin 16s linear infinite; }
+
+  /* Confetti */
+  .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  .confetti i { position: absolute; top: -4cqw; width: 2.2cqw; height: 3.4cqw; border-radius: .4cqw;
+    animation: fall var(--t, 2.6s) cubic-bezier(.25,.6,.4,1) forwards; animation-delay: var(--delay, 0s); }
+  @keyframes fall { to { transform: translate(var(--x, 0), 190cqw) rotate(var(--r, 540deg)); } }
+
+  /* Quiz */
+  .slide.interactive.on { z-index: 15; }
+  .quiz { display: flex; flex-direction: column; gap: 3cqw; margin-top: 8cqw; }
+  .quiz button { all: unset; cursor: pointer; padding: 4.2cqw 5cqw; border-radius: 10cqw; font-family: var(--display); font-size: 6cqw; font-weight: 700; letter-spacing: -.04em;
+    background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .4cqw color-mix(in srgb, currentColor 40%, transparent); transition: transform .2s var(--ease-out), background .3s, opacity .3s; }
+  .quiz button:hover { background: rgba(255,255,255,.1); }
+  .quiz button:active { transform: scale(.97); }
+  .quiz.done button { pointer-events: none; opacity: .3; }
+  .quiz.done button.right { opacity: 1; background: currentColor; box-shadow: 0 0 6cqw color-mix(in srgb, currentColor 50%, transparent); }
+  .quiz.done button.right span { color: var(--ink); }
+  .quiz.done button.wrong { opacity: .8; text-decoration: line-through; }
+  .verdict { font-size: 5.2cqw; font-weight: 600; margin-top: 6cqw; opacity: 0; transform: translateY(3cqw); transition: .5s var(--ease-out); }
+  .quiz.done ~ .verdict { opacity: 1; transform: none; }
+
+  /* Awards */
+  .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; margin-top: 7cqw; text-align: left; }
+  .award { border-radius: 4.5cqw; padding: 4.5cqw 4cqw 5cqw; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .3cqw rgba(255,255,255,.1);
+    display: flex; flex-direction: column; gap: 1.2cqw; min-height: 44cqw; }
+  .award .medal { width: 10cqw; height: 10cqw; border-radius: 50%; display: grid; place-items: center; margin-bottom: 1.5cqw; }
+  .award .medal svg { width: 58%; height: 58%; }
+  .award .k { font-size: 3.3cqw; font-weight: 500; opacity: .8; }
+  .award .v { font-family: var(--display); font-size: 5.6cqw; font-weight: 700; letter-spacing: -.04em; line-height: 1.05; }
+  .award .s { font-size: 3.1cqw; font-weight: 400; opacity: .65; line-height: 1.3; margin-top: auto; }
+
+  /* Talk slide */
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; margin-top: 6cqw; }
+  .vs > div { border-radius: 4.5cqw; padding: 5cqw 4cqw; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .35cqw color-mix(in srgb, currentColor 35%, transparent); }
+  .vs > div:first-child { background: currentColor; box-shadow: 0 0 6cqw color-mix(in srgb, currentColor 35%, transparent); }
+  .vs > div:first-child > * { color: var(--ink); }
+  .vs .v { font-family: var(--display); font-size: 12cqw; font-weight: 750; letter-spacing: -.05em; line-height: 1; }
+  .vs .k { font-size: 3.8cqw; font-weight: 600; margin-top: 2cqw; }
+  .facts { display: flex; flex-direction: column; gap: 2.4cqw; margin-top: 6cqw; }
+  .facts div { font-size: 4.4cqw; font-weight: 450; line-height: 1.3; }
+
+  /* Slide-in */
+  .slide.on { animation: sweep .6s var(--ease-out); }
+  @keyframes sweep { from { transform: scale(1.04); filter: blur(8px); } to { transform: none; filter: none; } }
+
+  /* Top-bar toggles */
+  .top .btns { display: flex; gap: 1.6cqw; }
+  .top button.is-on { background: #ff8a7a; }
+  .top button.is-on svg { color: var(--ink); }
+
+  /* Roast caption: a light card that slides up over the bottom of the slide in roast mode */
+  .roastbar { display: none; position: absolute; z-index: 6; left: 5cqw; right: 5cqw; bottom: 7cqw; padding: 4cqw 4.6cqw;
+    border-radius: 4.5cqw; background: var(--cream); color: var(--ink); font-size: 4.4cqw; font-weight: 600; line-height: 1.25;
+    text-align: left; box-shadow: 0 2cqw 8cqw rgba(0,0,0,.5); transform: translateY(8cqw) rotate(-1.5deg); opacity: 0; pointer-events: none; }
+  .roastbar svg { width: 5cqw; height: 5cqw; vertical-align: -.8cqw; margin-right: 1.4cqw; color: #ff5a4a; }
+  .roast-on .roastbar { display: block; }
+  .roast-on .slide { padding-bottom: 35cqw; }
+  .roast-on .slide > p.small:last-of-type, .roast-on .extra { display: none; }
+  .roast-on .slide.on .roastbar { animation: roastin .6s var(--ease-back) forwards; animation-delay: 1.1s; }
+  @keyframes roastin { to { opacity: 1; transform: rotate(-1.5deg); } }
+
+  /* Mode picker on the intro */
+  .modepick { display: flex; gap: 3cqw; margin-top: 7cqw; z-index: 3; }
+  .modepick button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 4cqw 0; border-radius: 10cqw;
+    font-size: 4.3cqw; font-weight: 700; transition: transform .2s var(--ease-out); }
+  .modepick button:active { transform: scale(.96); }
+  .modepick .nice { background: var(--cream); color: var(--ink); }
+  .modepick .hot { background: #ff8a7a; color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .roast-on .slide.on .roastbar { animation: none; opacity: 1; transform: none; }
+    .slide.on { animation: none; }
+    .confetti { display: none; }
+    .slide.on .in, .slide.on .pop { animation-duration: .01s; animation-delay: 0s; }
+    .slide.on .aura i { animation: auraIn .01s forwards; }
+    .slide.on .orb::before, .slide.on .orb svg, .slide.on .sticker::before { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop"></div>
+<div class="stage">
+  <div class="card" id="card">
+    <div class="bars" id="bars"></div>
+    <div class="top">
+      <div class="who"><span class="mark" id="mark"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><span id="who">Wrapped</span></div>
+      <div class="btns">
+      <button id="roastBtn" aria-label="Roast mode" title="Roast mode"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2.5c.4 3-1.3 4.6-2.8 6.1C8.3 10 7 11.4 7 14a5 5 0 0 0 10 0c0-1.8-.7-3.3-1.6-4.4-.2 1.3-.9 2.2-1.9 2.6.6-3.4-.2-7.1-1-9.7Z"/></svg></button>
+      <button id="soundBtn" aria-label="Sound" title="Sound"></button>
+      <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
+      </div>
+    </div>
+    <div id="slides"></div>
+    <div class="tap l" id="tapL"></div>
+    <div class="tap r" id="tapR"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+const D = /*__WRAPPED_DATA__*/null;
+
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString("en-US");
+function short(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace(/\.0$/, "") + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+  if (n >= 1e4) return (n / 1e3).toFixed(0) + "K";
+  return fmt(n);
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hourName = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
+const dateName = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "";
+const yearLabel = () => typeof D.year === "number" ? D.year : "All-time";
+
+// Count-up: <span data-count="1234" data-fmt="short|full">
+function countUp(el) {
+  const to = +el.dataset.count, mode = el.dataset.fmt || "full", dur = 1400, t0 = performance.now();
+  const show = v => el.textContent = mode === "short" ? short(v) : mode === "money" ? "$" + fmt(v) : fmt(v);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show(to);
+  const step = t => { const k = Math.min(1, (t - t0) / dur); show(to * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(step); };
+  show(0); requestAnimationFrame(step);
+}
+const N = (v, f = "full") => `<span data-count="${v}" data-fmt="${f}">${f === "short" ? short(v) : fmt(v)}</span>`;
+
+function rankList(items, valueOf, label) {
+  const max = Math.max(...items.map(valueOf), 1);
+  return `<ol class="rank">${items.map((it, i) => `<li class="in" style="--d:${i + 2}">
+    <span class="n">${i + 1}</span><span class="t">${esc(it.name)}</span><span class="v">${label(it)}</span>
+    <span class="bar" style="--d:${i + 2}"><u style="--w:${Math.max(4, valueOf(it) * 100 / max)}%"></u></span></li>`).join("")}</ol>`;
+}
+
+const HEAT = ["#ff4f86", "#ff8a4c", "#ffd84d", "#9be86a", "#3fd8c4", "#3b8bff", "#6a4dff"];
+// Aura presets: [x %, y %, size cqw, hue shift] per blob, mostly hanging off the card's edges.
+const AURA = {
+  top: [[22, -11, 112, 0], [100, -3, 78, 40]],
+  bottom: [[84, 111, 120, 0], [4, 106, 74, -35]],
+  diag: [[-16, 3, 96, 25], [112, 103, 104, -20]],
+  left: [[-28, 50, 100, 0], [110, 112, 70, 45]],
+  right: [[128, 40, 100, -25], [-10, -8, 70, 30]],
+  low: [[50, 124, 150, 0]],
+  both: [[50, -19, 130, 0], [50, 121, 130, 160]],
+  hero: [[20, 15, 120, 0], [90, 95, 110, 150]],
+};
+const auraHTML = (p, delay = 0) => `<div class="aura">${(AURA[p] || AURA.top).map(([x, y, sz, h], k) =>
+  `<i style="left:${x}%;top:${y}%;--s:${sz}cqw;--h:${h}deg;--ad:${(delay + k * .15).toFixed(2)}s"></i>`).join("")}</div>`;
+// Shrink a one-line headline or number until it fits its box.
+function fit(el) {
+  el.style.fontSize = "";
+  let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+  while (el.scrollWidth > el.clientWidth + 1 && fs > 8 && n++ < 40) { fs *= .95; el.style.fontSize = fs + "px"; }
+}
+const STAR = (fill) => `<svg viewBox="0 0 100 100"><path fill="${fill}" d="${(() => {
+  let d = ""; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = i % 2 ? 41 : 50;
+    d += (i ? "L" : "M") + (50 + Math.cos(a) * rr).toFixed(1) + " " + (50 + Math.sin(a) * rr).toFixed(1); } return d + "Z"; })()}"/></svg>`;
+const sticker = (text, bg, fg, pos, rot = -12, delay = .9) =>
+  `<div class="sticker" style="${pos};--rot:${rot}deg;--sd:${delay}s"><span>${text}</span></div>`;
+function confetti(el, n = 70) {
+  const box = document.createElement("div"); box.className = "confetti";
+  const cols = [...HEAT, "#f4f1ea"];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("i");
+    c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};--x:${(Math.random() - .5) * 60}cqw;` +
+      `--r:${(Math.random() * 900 - 450) | 0}deg;--t:${2 + Math.random() * 1.6}s;--delay:${Math.random() * .5}s;` +
+      `transform:rotate(${Math.random() * 180}deg);${Math.random() < .3 ? "border-radius:50%;width:2.4cqw;height:2.4cqw;" : ""}`;
+    box.appendChild(c);
+  }
+  el.appendChild(box); setTimeout(() => box.remove(), 4500);
+  sfx("tada");
+}
+const MEDAL = {
+  moon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke-linecap="round"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6L13.5 2Z"/></svg>',
+};
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// ---------- sound ----------
+// Every sound was made with earshot (free to use). They are inlined as base64 and decoded with
+// Web Audio, so the page stays one file and loops are gapless.
+const SND = /*__WRAPPED_SOUNDS__*/null;
+const VOL = { bed: .9, bed_roast: .75, whoosh: .45, pop: .9, tada: .5, right: .55, wrong: .45, roast: .5 };
+const AU = { ctx: null, buf: {}, bed: null, bedName: null, started: false, on: true, an: null, out: null, lvl: 0 };
+try { AU.on = localStorage.getItem("claude-wrapped-sound") !== "off"; } catch (e) {}
+function audioStart() {
+  if (AU.started || !SND) return;
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  AU.started = true;
+  AU.ctx = new C();
+  AU.an = AU.ctx.createAnalyser(); AU.an.fftSize = 512; AU.an.connect(AU.ctx.destination); AU.out = AU.an;
+  const jobs = Object.entries(SND).map(([k, uri]) => {
+    const bin = atob(uri.split(",")[1]), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Promise(res => AU.ctx.decodeAudioData(bytes.buffer, b => { AU.buf[k] = b; res(); }, () => res()));
+  });
+  Promise.all(jobs).then(() => { if (AU.on) bedPlay(); });
+}
+function sfx(name, delay = 0) {
+  if (!AU.on || !AU.ctx || !AU.buf[name]) return;
+  const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
+  src.buffer = AU.buf[name]; g.gain.value = VOL[name] ?? .6;
+  src.connect(g).connect(AU.out);
+  src.start(AU.ctx.currentTime + delay);
+}
+function bedPlay() {
+  if (!AU.ctx) return;
+  const want = ROASTING && AU.buf.bed_roast ? "bed_roast" : "bed";
+  if (AU.bed && AU.bedName === want) return;
+  bedStop();
+  if (!AU.on || !AU.buf[want]) return;
+  const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain(), t = AU.ctx.currentTime;
+  src.buffer = AU.buf[want]; src.loop = true;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL[want], t + 1.2);
+  src.connect(g).connect(AU.out); src.start();
+  AU.bed = { src, g }; AU.bedName = want;
+}
+function bedStop() {
+  if (!AU.bed) return;
+  const { src, g } = AU.bed, t = AU.ctx.currentTime;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .5);
+  src.stop(t + .55); AU.bed = null; AU.bedName = null;
+}
+const ICON_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>';
+
+// ---------- roast mode ----------
+let ROASTING = false;
+let ROAST = null;   // set before each slide: a function returning that slide's roast line
+const FLAME = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2.5c.4 3-1.3 4.6-2.8 6.1C8.3 10 7 11.4 7 14a5 5 0 0 0 10 0c0-1.8-.7-3.3-1.6-4.4-.2 1.3-.9 2.2-1.9 2.6.6-3.4-.2-7.1-1-9.7Z"/></svg>';
+const pct = (a, b) => Math.round(a * 100 / Math.max(b, 1));
+
+// ---------- slides ----------
+// Each: bg, fg, dark (ink text → dark UI), html, onEnter
+const S = [];
+const add = (bg, fg, html, opts = {}) => { S.push({ bg, fg, html, ...opts, roast: ROAST ? ROAST() : null }); ROAST = null; };
+const name = D.name ? esc(D.name) : "";
+// Which apps the history came from: Claude Code, Codex, or both.
+const SRC = D.sources || { "Claude Code": { prompts: D.prompts, sessions: D.sessions, tokens: D.tokens.total } };
+const HAS_CLAUDE = !!SRC["Claude Code"], HAS_CODEX = !!SRC["Codex"];
+const BRAND = HAS_CLAUDE ? "Claude" : "Codex";
+const SRC_NAMES = HAS_CLAUDE && HAS_CODEX ? "Claude Code and Codex" : HAS_CODEX ? "Codex" : "Claude Code";
+const tok = D.tokens;
+
+// 1 Intro
+ROAST = () => `Let's see what Claude has had to put up with this year.`;
+add("#1c1c1c", "#c3b4ff", `${auraHTML("both")}
+  <div class="grow"></div>
+  <div class="eyebrow in" style="--d:0">${name ? name + "'s" : "Your"} ${yearLabel()}</div>
+  <div class="h h1 in fit" style="--d:1;margin-top:3cqw;text-shadow:0 0 6cqw color-mix(in srgb, currentColor 45%, transparent)">Claude<br>Wrapped</div>
+  <p class="p in" style="--d:2;margin-top:6cqw;color:#f4f1ea">${D.sessions} sessions, ${fmt(D.prompts)} prompts and a frankly unreasonable number of tokens later, here's the year you and Claude had.</p>
+  <div class="small in" style="--d:3;margin-top:3cqw">From your ${SRC_NAMES} history, ${dateName(D.range[0])} to ${dateName(D.range[1])}.</div>
+  <div class="modepick in" style="--d:4">
+    <button class="nice" data-mode="nice">Keep it nice</button>
+    <button class="hot" data-mode="roast">${FLAME.replace("<svg", '<svg style="width:4.4cqw;height:4.4cqw;vertical-align:-.7cqw;margin-right:1cqw"')}Roast me</button>
+  </div>
+  <div class="grow"></div>
+  ${sticker("Sound<br>on for<br>this one", "", "", "right:7cqw;top:25cqw;color:#ffd56b", 10, 1.4)}`, { interactive: true });
+
+// 2 Days together
+ROAST = () => `${D.activeDays} days with Claude and a best streak of ${D.streak}. Commitment issues, much?`;
+add("#1b2016", "#dcf26a", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">${dateName(D.range[0])} — ${dateName(D.range[1])}</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">You and Claude showed up together on</div>
+  <div class="big pop" style="--d:2;margin-top:5cqw">${N(D.activeDays)}</div>
+  <div class="h h3 in" style="--d:3">different days.</div>
+  <div class="grow"></div>
+  <div class="row in" style="--d:4">
+    <div><div class="mid" style="font-size:9cqw">${N(D.sessions)}</div><div class="small" style="opacity:.75">sessions</div></div>
+    <div><div class="mid" style="font-size:9cqw">${N(Math.round(D.hours))}</div><div class="small" style="opacity:.75">hours of real work</div></div>
+    <div><div class="mid" style="font-size:9cqw">${N(D.streak)}</div><div class="small" style="opacity:.75">days in a row, your best streak</div></div>
+  </div>`);
+
+// 3 Conversation
+ROAST = () => `Claude sent ${Math.round(D.replies / Math.max(D.prompts, 1))} messages for every one of yours. One of you won't stop talking, and it's not you.`;
+add("#1c1c1c", "#ff8f7e", `${auraHTML("bottom")}
+  <div class="eyebrow in" style="--d:0">The conversation</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">You sent</div>
+  <div class="big pop" style="--d:2;margin-top:2cqw">${N(D.prompts)}</div>
+  <div class="h h3 in" style="--d:3">prompts.</div>
+  <div class="h h2 in" style="--d:4;margin-top:9cqw">Claude answered</div>
+  <div class="mid pop" style="--d:5;margin-top:2cqw">${N(D.replies)}</div>
+  <div class="h h3 in" style="--d:6">times.</div>
+  <div class="grow"></div>
+  ${D.subagentReplies ? `<p class="p in" style="--d:7">${fmt(D.subagentReplies)} of those came from subagents working in the background.</p>` : ""}`);
+
+// 3a Claude vs. Codex (only when both were used)
+if (HAS_CLAUDE && HAS_CODEX) {
+  const cp = SRC["Claude Code"].prompts, xp = SRC["Codex"].prompts, tot = Math.max(cp + xp, 1);
+  const cShare = Math.round(cp * 100 / tot), xShare = 100 - cShare;
+  ROAST = () => cShare >= 50 ? `You cheated on Claude with Codex ${fmt(xp)} times. Claude saw the receipts.`
+    : `More Codex than Claude? This Wrapped is awkward for everyone.`;
+  add("#1c1c1c", "#80ead4", `${auraHTML("both")}
+  <div class="eyebrow in" style="--d:0">Claude vs. Codex</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">${cShare >= 50 ? "Claude was the main one." : "Codex got more of you."}</div>
+  <div class="vs" style="margin-top:8cqw">
+    <div class="pop" style="--d:2"><div class="v">${cShare}%</div><div class="k">Claude Code<br>${fmt(cp)} prompts</div></div>
+    <div class="pop" style="--d:3"><div class="v">${xShare}%</div><div class="k">Codex<br>${fmt(xp)} prompts</div></div>
+  </div>
+  <div class="stack in" style="--d:4">${[[cShare, "#80ead4"], [xShare, "#c3b4ff"]].map(([w, c]) => `<i style="background:${c}" data-w="${Math.max(w, 1.5)}"></i>`).join("")}</div>
+  <div class="grow"></div>
+  <div class="facts">
+    <div class="in" style="--d:5">${fmt(SRC["Claude Code"].sessions)} Claude Code sessions, ${fmt(SRC["Codex"].sessions)} in Codex.</div>
+    <div class="in" style="--d:6">Tokens: <b>${short(SRC["Claude Code"].tokens)}</b> on Claude, <b>${short(SRC["Codex"].tokens)}</b> on Codex.</div>
+  </div>`, { onEnter: el => el.querySelectorAll(".stack i").forEach(i => i.style.width = i.dataset.w + "%") });
+}
+
+// 3b How you talk
+ROAST = () => (D.phrases.thanks || 0) === 0 && (D.phrases.please || 0) > 0
+  ? `${fmt(D.phrases.please)} pleases, zero thank-yous. Claude is basically your unpaid intern.`
+  : (D.phrases.thanks || 0) > 0 ? `${fmt(D.phrases.thanks)} thank-yous. Suspiciously polite. What do you want?`
+  : `Not one please, not one thanks. Straight to business. Cold.`;
+const ph = D.phrases || {};
+const thanks = ph.thanks || 0, please = ph.please || 0;
+const politeLine = thanks === 0 && please > 0 ? "…and <b>thank you</b> zero times. Claude isn't keeping score. (It is a little.)"
+  : thanks > please * 2 ? "You thank Claude more than you ask nicely. Gold-star manners."
+  : "Polite. Mostly.";
+const exLine = D.exclaims === 0 ? "Not one exclamation mark all year. Calm, unbothered energy."
+  : D.exclaims > 200 ? `${fmt(D.exclaims)} exclamation marks!!! Someone's excited.` : `${fmt(D.exclaims)} exclamation marks. Measured enthusiasm.`;
+if (D.promptWords) add("#221a22", "#ffa3d4", `${auraHTML("right")}
+  <div class="eyebrow in" style="--d:0">How you talk to Claude</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Manners check.</div>
+  <div class="vs">
+    <div class="pop" style="--d:2"><div class="v">${N(please)}</div><div class="k">prompts with “please”</div></div>
+    <div class="pop" style="--d:3"><div class="v">${N(thanks)}</div><div class="k">prompts with “thanks”</div></div>
+  </div>
+  <p class="p in" style="--d:4;margin-top:4cqw">${politeLine}</p>
+  <div class="grow"></div>
+  <div class="facts">
+    <div class="in" style="--d:5">Your typical prompt: <b>${fmt(D.typicalPromptWords)} words</b>. Your longest: <b>${fmt(D.longestPrompt)}</b>.</div>
+    <div class="in" style="--d:6"><b>${fmt(D.questions)}</b> of your prompts were questions.</div>
+    ${D.openers[0] ? `<div class="in" style="--d:7">Favourite first word: <b>“${esc(D.openers[0].name)}”</b>, ${fmt(D.openers[0].count)} times.</div>` : ""}
+    <div class="in" style="--d:8">${exLine}</div>
+  </div>
+  ${thanks === 0 && please > 0 ? sticker("Rude?<br>Efficient.", "", "", "left:1.5cqw;top:15cqw;color:#dcf26a;width:19cqw;height:19cqw", -12, 1.3) : ""}`);
+
+// 3c Patience
+ROAST = () => D.stops > 10 ? `${fmt(D.stops)} times you hit stop. Claude flinches when you reach for Escape.`
+  : `Only ${fmt(D.stops)} stops. Either you're very patient or you weren't watching.`;
+const again = ph.again || 0, hype = ph.hype || 0;
+if (D.stops + again + hype > 5) add("#1c1c1c", "#ffd56b", `${auraHTML("diag")}
+  <div class="eyebrow in" style="--d:0">Patience report</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">You slammed the stop button</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(D.stops)}</div>
+  <div class="h h3 in" style="--d:3">times.</div>
+  <div class="facts" style="margin-top:9cqw">
+    <div class="in" style="--d:4">You typed <b>“try again”</b> or <b>“still not working”</b> ${fmt(again)} times.</div>
+    <div class="in" style="--d:5">You called something <b>perfect, amazing</b> or <b>great</b> ${fmt(hype)} times.</div>
+  </div>
+  <div class="grow"></div>
+  <div class="h h3 in" style="--d:6">${again > hype ? "Verdict: a tough crowd. Claude respects it." : "Verdict: easy to please. Claude appreciates it."}</div>`);
+
+// 3d When it got heated: swearing, hurry-ups, apologies
+const swearN = ph.swear || 0, hurry = ph.hurry || 0, sorry = ph.sorry || 0;
+const BLEEP = { fuck: "f*ck", wtf: "wtf", shit: "sh*t", damn: "damn", hell: "hell", crap: "crap", ffs: "ffs", bitch: "b*tch", ass: "a**",
+  dick: "d*ck", piss: "p*ss", brit: "British swears", bc: "desi gaali", es: "mierda & co.", pt: "porra & co.", fr: "merde & co.",
+  de: "sch**ße & co.", it: "c*zzo & co.", ru: "russian mat" };
+ROAST = () => swearN > 20 ? `${fmt(swearN)} prompts with swearing. Claude's therapist is booked through ${yearLabel() === "All-time" ? "forever" : +yearLabel() + 1}.`
+  : swearN > 0 ? `Only ${fmt(swearN)} swears. You're holding back, and Claude can tell.`
+  : hurry > 5 ? `"Do it fast", ${fmt(hurry)} times. Claude was already going as fast as it can.`
+  : `No swearing, no rushing. Are you even a developer?`;
+if (swearN + hurry + sorry > 3) add("#1c1c1c", "#ff7a6e", `${auraHTML("low")}
+  <div class="eyebrow in" style="--d:0">When it got heated</div>
+  ${swearN ? `<div class="h h2 in" style="--d:1;margin-top:4cqw">You swore at Claude in</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(swearN)}</div>
+  <div class="h h3 in" style="--d:3">prompts.</div>
+  ${(D.swears || []).length ? `<div class="chips in" style="--d:4">${D.swears.slice(0, 4).map(w => `<span class="chip">${esc(BLEEP[w.name] || w.name)} × ${fmt(w.count)}</span>`).join("")}</div>` : ""}`
+  : `<div class="h h2 in" style="--d:1;margin-top:4cqw">Swear words all year:</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">0</div>
+  <div class="h h3 in" style="--d:3">Claude feels very safe with you.</div>`}
+  <div class="grow"></div>
+  <div class="facts">
+    ${hurry ? `<div class="in" style="--d:5">You told Claude to <b>hurry up</b> ${fmt(hurry)} times. <b>“Do it fast”</b> was practically a catchphrase.</div>` : ""}
+    ${sorry ? `<div class="in extra" style="--d:6">You said <b>sorry</b> to Claude ${fmt(sorry)} times. Balance restored. Sort of.</div>` : ""}
+    ${please ? `<div class="in extra" style="--d:7">And <b>please</b> ${fmt(please)} times, so it evens out.</div>` : ""}
+  </div>
+  ${swearN > 10 ? sticker("Bleep!", "", "", "right:3cqw;top:56cqw;color:#ff7a6e;width:21cqw;height:21cqw", 12, 1.3) : ""}`);
+
+// 4 Tokens
+ROAST = () => `${short(tok.total)} tokens. Somewhere, a data center is sweating.`;
+const parts = [["Cache reads", tok.cacheRead, "#3fd8c4"], ["Cache writes", tok.cacheWrite, "#ffd84d"], ["Claude wrote", tok.output, "#ff4f86"], ["You sent fresh", tok.input, "#6a4dff"]];
+add("#141a1f", "#80ead4", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">The fuel</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Together you went through</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(tok.total, "short")}</div>
+  <div class="h h3 in" style="--d:3">tokens.</div>
+  <div class="stack in" style="--d:4">${parts.map(([, v, c]) => `<i style="background:${c}" data-w="${Math.max(v / tok.total * 100, v ? 1.5 : 0)}"></i>`).join("")}</div>
+  <div class="legend in" style="--d:5">${parts.map(([l, v, c]) => `<span><b style="background:${c}"></b>${l} · ${short(v)}</span>`).join("")}</div>
+  <div class="grow"></div>
+  <div class="facts">
+    <div class="in" style="--d:6">Claude wrote about <b>${short(D.wordsWritten)} words</b> for you${D.novels >= 1 ? `, roughly <b>${fmt(D.novels)} novels</b>` : ""}.</div>
+    ${D.wordsWritten > 20000 ? `<div class="in extra" style="--d:7">Printed, that's a stack of paper <b>${(D.wordsWritten / 500 * 0.1 / 1000).toFixed(1)} m</b> tall, and <b>${fmt(D.wordsWritten / 238 / 60 / 24)} days</b> of reading without sleep.</div>` : ""}
+    ${D.thinkingWords > 1000 ? `<div class="in" style="--d:8">It also <b>thought ${short(D.thinkingWords)} words</b> to itself first.</div>` : ""}
+  </div>`,
+  { onEnter: el => el.querySelectorAll(".stack i").forEach(i => i.style.width = i.dataset.w + "%") });
+
+// 4b In human terms (world context)
+ROAST = () => `${(D.wordsWritten / 40 / 60 / 2000).toFixed(1)} years of typing, outsourced. Your keyboard has taken early retirement.`;
+const WORDS_PER_DAY_SPOKEN = 16000;   // Mehl et al., Science (2007): ~16,000 words a day
+const TYPING_WPM = 40;                // a typical typing speed
+const GATSBY = 47000;                 // The Great Gatsby, ~47,000 words
+const workYears = D.wordsWritten / TYPING_WPM / 60 / 2000;  // 2,000 work hours a year
+const talkYears = D.wordsWritten / WORDS_PER_DAY_SPOKEN / 365;
+const gatsbys = D.promptWords / GATSBY;
+if (D.wordsWritten > 50000) add("#1c1c1c", "#c3b4ff", `${auraHTML("left")}
+  <div class="eyebrow in" style="--d:0">In human terms</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Typing it all by hand would take a person</div>
+  <div class="big pop" style="--d:2;margin-top:5cqw">${workYears >= 1 ? workYears.toFixed(1) : fmt(workYears * 12)}</div>
+  <div class="h h3 in" style="--d:3">${workYears >= 1 ? "years" : "months"} of full-time work, at ${TYPING_WPM} words a minute.</div>
+  <div class="grow"></div>
+  <div class="facts">
+    <div class="in" style="--d:4">It's what an average person <b>says out loud in ${talkYears >= 1 ? talkYears.toFixed(1) + " years" : fmt(talkYears * 365) + " days"}</b>.</div>
+    ${D.promptWords > 5000 ? `<div class="in" style="--d:5">You typed <b>${short(D.promptWords)} words</b> to Claude${gatsbys >= 0.9 ? `: that's <b>${gatsbys >= 1.95 ? fmt(gatsbys) + " Great Gatsbys" : gatsbys >= 1.05 ? gatsbys.toFixed(1) + " Great Gatsbys" : gatsbys >= 1 ? "a whole Great Gatsby" : "almost a whole Great Gatsby"}</b>` : ""}.</div>` : ""}
+    <div class="in extra" style="--d:6">Your ${fmt(D.hours)} hours together add up to <b>${(D.hours / 40).toFixed(1)} full work weeks</b>.</div>
+  </div>
+  <p class="small in" style="--d:7;margin-top:4cqw">2,000 work hours a year. Speech: ~16,000 words a day (Mehl et al., Science 2007). Gatsby: ~47,000 words.</p>`);
+
+// 5 API value, as a guessing game
+ROAST = () => `Nobody guesses this right. Not even your accountant.`;
+const v = D.apiValue;
+// Four close options, all exact-looking dollar figures (no rounding gives the real one away),
+// and the real one lands in a different slot depending on the number.
+const mults = [0.52 + (v % 7) / 100, 0.74 + (v % 5) / 100, 1.38 + (v % 9) / 100];
+const opts = mults.map(m => ({ x: Math.max(3, Math.round(v * m) + (Math.round(v * m) % 10 === 0 ? 7 : 0)), right: false }));
+opts.splice(v % 4, 0, { x: v, right: true });
+add("#1b2016", "#dcf26a", `${auraHTML("diag")}
+  <div class="eyebrow in" style="--d:0">Quick quiz</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">At API prices, what would your year have cost?</div>
+  <div class="quiz in" style="--d:2">${opts.map(o => `<button data-right="${o.right ? 1 : 0}"><span>$${fmt(o.x)}</span></button>`).join("")}</div>
+  <div class="verdict" id="verdict"></div>
+  <div class="grow"></div>
+  <p class="small in" style="--d:3;opacity:.75">An estimate from each reply's token counts and its model's published price, cache discounts included. It's what the same work would cost on the API, not what you paid.</p>`,
+  { dark: true, interactive: true, hold: true, onEnter: el => {
+      const q = el.querySelector(".quiz"); q.classList.remove("done");
+      q.querySelectorAll("button").forEach(b => { b.classList.remove("right", "wrong"); b.onclick = e => {
+        e.stopPropagation();
+        q.classList.add("done");
+        q.querySelectorAll("button").forEach(x => x.dataset.right === "1" && x.classList.add("right"));
+        if (b.dataset.right !== "1") b.classList.add("wrong");
+        el.querySelector("#verdict").innerHTML = b.dataset.right === "1"
+          ? `Nailed it. About <b>$${fmt(v)}</b> of compute.` : `Close, but no: it's about <b>$${fmt(v)}</b>.`;
+        if (b.dataset.right === "1") confetti(el, 60); else sfx("wrong");
+        if (b.dataset.right === "1") sfx("right");
+        S[cur].hold = false; t0 = performance.now(); elapsed = DUR * 0.45;
+      }; });
+      S[cur].hold = true;
+    } });
+
+// 5b You vs other developers (Anthropic's published benchmark)
+ROAST = () => D.apiValue / Math.max(D.activeDays, 1) > 30
+  ? `More than 9 in 10 developers. "Normal usage" has left the chat.`
+  : `Below the 90% line. Saving tokens for a rainy day?`;
+// "Across enterprise deployments, the average cost is around $13 per developer per active day
+//  ... with costs remaining below $30 per active day for 90% of users." (code.claude.com/docs/en/costs)
+const AVG_DAY = 13, P90_DAY = 30;
+const perDay = D.apiValue / Math.max(D.activeDays, 1);
+const scaleMax = Math.max(perDay, P90_DAY) * 1.15;
+const pos = x => (x / scaleMax * 100).toFixed(1);
+const vsLine = perDay > P90_DAY ? `That's more than <b>9 in 10</b> developers use.`
+  : perDay > AVG_DAY ? `Above the average developer, still inside the 90%.` : `Below the average developer. Efficient.`;
+const vsTitle = perDay > P90_DAY * 2 ? "Top-tier usage." : perDay > P90_DAY ? "Top 10% territory." : perDay > AVG_DAY ? "Above average." : "Lean and mean.";
+if (HAS_CLAUDE) add("#1c1c1c", "#ff8f7e", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">You vs. other developers</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">${vsTitle}</div>
+  <p class="p in" style="--d:2;margin-top:3cqw">Per active day, your Claude Code use was worth about</p>
+  <div class="big pop" style="--d:3;margin-top:3cqw">${N(Math.round(perDay), "money")}</div>
+  <div class="in" style="--d:4;margin-top:9cqw;position:relative;height:30cqw">
+    <div style="position:absolute;left:0;right:0;top:13cqw;height:3cqw;border-radius:2cqw;background:linear-gradient(90deg,#3b8bff,#3fd8c4,#9be86a,#ffd84d,#ff8a4c,#ff4f86);box-shadow:0 0 5cqw rgba(255,138,76,.35)"></div>
+    ${[[AVG_DAY, "average dev", "$13"], [P90_DAY, "90% stay under", "$30"]].map(([x, l, t]) => `
+      <div style="position:absolute;left:${pos(x)}%;top:9cqw;width:.6cqw;height:11cqw;background:currentColor;opacity:.7"></div>
+      <div style="position:absolute;left:${pos(x)}%;top:21cqw;transform:translateX(-50%);font-size:3.2cqw;font-weight:700;opacity:.75;text-align:center;white-space:nowrap">${t}<br>${l}</div>`).join("")}
+    <div class="pop" style="--d:5;position:absolute;left:${pos(perDay)}%;top:0;transform:translateX(-50%);text-align:center">
+      <div style="font-size:3.6cqw;font-weight:700;background:currentColor;padding:1cqw 2.8cqw;border-radius:5cqw;box-shadow:0 0 4cqw currentColor"><span style="color:#1c1c1c">you</span></div>
+      <div style="width:0;height:0;margin:0 auto;border:2cqw solid transparent;border-top-color:currentColor"></div>
+    </div>
+  </div>
+  <p class="p in" style="--d:6;margin-top:2cqw">${vsLine}</p>
+  <div class="grow"></div>
+  <p class="small in" style="--d:7">Benchmark: Anthropic's Claude Code docs, across enterprise deployments: about $13 per developer per active day, under $30 for 90% of users. Yours is the API-price estimate over your ${D.activeDays} active days.</p>`);
+
+const vsShort = !HAS_CLAUDE ? "" : perDay > P90_DAY ? "More Claude per day than 9 in 10 developers"
+  : perDay > AVG_DAY ? "More Claude per day than the average developer" : "Leaner than the average developer";
+
+// 6 Models
+ROAST = () => D.models[0] ? `${esc(D.models[0].name)} wrote ${pct(D.models[0].replies, D.models.reduce((a, m) => a + m.replies, 0))}% of your replies. Champagne taste.` : null;
+if (D.models.length) add("#221a22", "#ffa3d4", `${auraHTML("diag")}
+  <div class="eyebrow in" style="--d:0">Your top models</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">${esc(D.models[0].name)} was your ride-or-die.</div>
+  ${rankList(D.models, m => m.replies, m => short(m.replies) + " replies")}
+  <div class="grow"></div>`);
+
+// 7 Tools
+ROAST = () => !D.tools[0] ? null : D.tools[0].name === "Bash"
+  ? `Bash, ${short(D.tools[0].count)} times. You wanted a terminal with feelings.`
+  : `${esc(D.tools[0].name)}, ${short(D.tools[0].count)} times. Claude has a type.`;
+if (D.tools.length) add("#141a1f", "#80ead4", `${auraHTML("bottom")}
+  <div class="eyebrow in" style="--d:0">Behind the scenes</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Claude reached for a tool</div>
+  <div class="mid pop" style="--d:2;margin-top:3cqw">${N(D.toolCalls)}</div>
+  <div class="h h3 in" style="--d:3">times. Its favourites:</div>
+  ${rankList(D.tools.slice(0, 5), t => t.count, t => short(t.count))}
+  <div class="grow"></div>
+  ${D.filesEdited ? `<p class="p in extra" style="--d:8">${fmt(D.filesEdited)} different files written or edited.</p>` : ""}`);
+
+// 8 Projects
+ROAST = () => D.projects[0] ? `${esc(D.projects[0].name)} ate most of Claude's year. It knows what it did.` : null;
+if (D.projects.length) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
+  <div class="eyebrow in" style="--d:0">Where the work went</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Your top projects</div>
+  <p class="small in" style="--d:1;margin-top:2cqw">out of ${D.projectCount} you touched</p>
+  ${rankList(D.projects, p => p.score, () => "")}
+  <div class="grow"></div>`);
+
+// 8b The one you kept coming back to
+const CB = D.comeback;
+ROAST = () => CB.gap >= 7 ? `${CB.gap} days apart and you still went back. That's not a project, that's a situationship.`
+  : `${CB.days} separate days on ${esc(CB.name)}. At this point it's a relationship.`;
+if (CB && CB.days >= 3) add("#221a22", "#ffa3d4", `${auraHTML("bottom")}
+  <div class="eyebrow in" style="--d:0">The one you kept coming back to</div>
+  <div class="h in" style="--d:1;margin-top:5cqw;font-size:8.6cqw;line-height:1.08;text-shadow:0 0 5cqw color-mix(in srgb, currentColor 40%, transparent)">${esc(CB.name)}</div>
+  <div class="h h3 in" style="--d:2;margin-top:6cqw">You came back to it on</div>
+  <div class="big pop" style="--d:3;margin-top:3cqw">${N(CB.days)}</div>
+  <div class="h h3 in" style="--d:4">different days.</div>
+  <div class="grow"></div>
+  <div class="facts">
+    <div class="in extra" style="--d:5">From <b>${dateName(CB.first)}</b> to <b>${dateName(CB.last)}</b>.</div>
+    ${CB.gap >= 5 ? `<div class="in" style="--d:6">You left it alone for <b>${CB.gap} days</b> (${dateName(CB.gapFrom)} to ${dateName(CB.gapTo)}), then came right back.</div>` : ""}
+    <div class="in extra" style="--d:7">${CB.isTop ? "It was your biggest project too. Loyal." : "Not your biggest project, just the one you couldn't quit."}</div>
+  </div>
+  ${sticker("Can't<br>quit it", "", "", "right:5cqw;top:96cqw;color:#ffa3d4;width:21cqw;height:21cqw", 10, 1.3)}`);
+
+// 9 Connected apps (MCP)
+ROAST = () => `Claude has been inside ${D.mcp.length} of your other apps. It's seen things. It's not judging. Much.`;
+if (D.mcp.length && D.mcp[0].count > 20) add("#1a1a26", "#c3b4ff", `${auraHTML("low")}
+  <div class="eyebrow in" style="--d:0">Plugged in</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Claude didn't stay in the chat. It worked inside</div>
+  ${rankList(D.mcp, m => m.count, m => short(m.count) + " calls")}
+  <div class="grow"></div>`);
+
+// 9b Claude did your messaging
+const SENT = D.sent || { total: 0, swears: 0, apps: [] };
+ROAST = () => SENT.swears ? `Claude swore in ${fmt(SENT.swears)} of your messages. Legally, that's on you.`
+  : SENT.total > 10 ? `${fmt(SENT.total)} messages written by an AI. Your coworkers think you've become nicer.`
+  : `Claude sent ${fmt(SENT.total)} messages for you. Ghostwriter energy.`;
+if (SENT.total) add("#1a1a26", "#c3b4ff", `${auraHTML("diag")}
+  <div class="eyebrow in" style="--d:0">Claude did your messaging</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">It sent</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(SENT.total)}</div>
+  <div class="h h3 in" style="--d:3">${SENT.total === 1 ? "message" : "messages"} to real people for you.</div>
+  ${rankList(SENT.apps, a => a.count, a => fmt(a.count))}
+  <div class="grow"></div>
+  <div class="facts">
+    ${SENT.swears ? `<div class="in" style="--d:8">And <b>swore in ${fmt(SENT.swears)}</b> of them. On your behalf.</div>`
+      : swearN ? `<div class="in" style="--d:8">Not one swear word in them. Claude kept it cleaner than you did.</div>` : ""}
+  </div>
+  ${SENT.apps.length <= 3 ? sticker("Sent<br>by AI", "", "", "right:7cqw;bottom:36cqw;color:#c3b4ff;width:22cqw;height:22cqw", 10, 1.3) : ""}`);
+
+// 10 Clock
+ROAST = () => D.peakHour >= 16 && D.peakHour <= 19 ? `Peak hour ${hourName(D.peakHour)}: the classic "one quick thing before I log off".`
+  : D.peakHour >= 22 || D.peakHour <= 4 ? `Peak hour ${hourName(D.peakHour)}. Sleep is a suggestion, apparently.`
+  : D.peakHour <= 9 ? `Peak hour ${hourName(D.peakHour)}. Who hurt you?`
+  : `Peak hour ${hourName(D.peakHour)}. A normal person with a normal schedule. Sure.`;
+const maxH = Math.max(...D.hourly, 1);
+const wd = D.peakWeekday;
+add("#1c1c1c", "#ff8f7e", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">Your clock</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Your peak hour was</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${hourName(D.peakHour)}</div>
+  <div class="h h3 in" style="--d:3;margin-top:2cqw">and ${wd}s were your day.</div>
+  <div class="grow"></div>
+  <div class="in" style="--d:4">
+    <div class="hours">${D.hourly.map((v, h) => `<i class="${h === D.peakHour ? "peak" : ""}" data-h="${Math.max(v / maxH * 100, v ? 3 : 1)}"></i>`).join("")}</div>
+    <div class="axis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+  </div>`, { onEnter: el => el.querySelectorAll(".hours i").forEach((i, k) => setTimeout(() => i.style.height = i.dataset.h + "%", k * 25)) });
+
+// 11 Year in squares
+ROAST = () => `${fmt(D.busiestDay.messages)} messages on ${dateName(D.busiestDay.date)}. Were you okay?`;
+const days = (() => {
+  const keys = Object.keys(D.calendar).sort();
+  const start = new Date(D.range[0].slice(0, 8) + "01T12:00:00"); // from the first active month
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // back to Monday
+  const end = new Date(D.range[1] + "T12:00:00");
+  const out = [], max = Math.max(...Object.values(D.calendar), 1);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const k = d.toISOString().slice(0, 10), v = D.calendar[k] || 0;
+    out.push(v ? 0.25 + 0.75 * Math.sqrt(v / max) : 0.08);
+  }
+  return out;
+})();
+const monthNames = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const maxM = Math.max(...D.monthly, 1);
+add("#1b2016", "#dcf26a", `${auraHTML("right")}
+  <div class="eyebrow in" style="--d:0">Your year in squares</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Your busiest day was ${dateName(D.busiestDay.date)}.</div>
+  <p class="p in" style="--d:2;margin-top:3cqw">${fmt(D.busiestDay.messages)} messages flew back and forth that day.</p>
+  <div class="cal" style="grid-template-columns:repeat(${Math.ceil(days.length / 7)},1fr)">${days.map((o, k) => `<i style="--k:${k};opacity:${o.toFixed(2)}"></i>`).join("")}</div>
+  <div class="grow"></div>
+  <div class="months in" style="--d:3">${D.monthly.map((v, m) => `<div><i data-h="${Math.max(v / maxM * 100, v ? 4 : 1.5)}" style="opacity:${v ? 1 : .2}"></i><span>${monthNames[m]}</span></div>`).join("")}</div>`,
+  { dark: true, onEnter: el => el.querySelectorAll(".months i").forEach((i, k) => setTimeout(() => i.style.height = i.dataset.h + "%", 200 + k * 50)) });
+
+// 12 Longest session
+const CH = D.chattiest;
+const CH_SAME = CH && CH.date === D.longestSession.date && CH.title === D.longestSession.title;
+ROAST = () => `${Math.round(D.longestSession.hours)} hours in one session. Claude has seen things no model should see.`;
+if (D.longestSession.hours >= 1) add("#211b17", "#ffb877", `${auraHTML("both")}
+  <div class="eyebrow in" style="--d:0">The marathon</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Your longest session ran</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(Math.round(D.longestSession.hours))}<span style="font-size:.42em;letter-spacing:-.03em"> hrs</span></div>
+  <div class="h h3 in" style="--d:3;margin-top:2cqw">of actual back-and-forth.</div>
+  <div class="grow"></div>
+  ${D.longestSession.title ? `<div class="in" style="--d:4"><div class="small">It was called</div><div class="h h3" style="margin-top:1cqw">“${esc(D.longestSession.title)}”</div><div class="small" style="margin-top:1cqw">started ${dateName(D.longestSession.date)}</div></div>` : ""}
+  ${CH_SAME && CH.prompts ? `<div class="facts"><div class="in" style="--d:5">It was your chattiest too: <b>${fmt(CH.prompts)} prompts</b> from you, <b>${fmt(CH.replies)} replies</b> from Claude.</div></div>` : ""}`);
+
+// 12a The chattiest chat (when it's not the marathon)
+ROAST = () => `${fmt(CH.prompts)} prompts in one chat. Claude would like a word. Actually, ${fmt(CH.replies)} words.`;
+if (CH && !CH_SAME && CH.prompts >= 10) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
+  <div class="eyebrow in" style="--d:0">The chattiest chat</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">Your busiest conversation had</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(CH.prompts + CH.replies)}</div>
+  <div class="h h3 in" style="--d:3">messages back and forth.</div>
+  <div class="vs" style="margin-top:7cqw">
+    <div class="pop" style="--d:4"><div class="v" style="font-size:9cqw">${short(CH.prompts)}</div><div class="k">from you</div></div>
+    <div class="pop" style="--d:5"><div class="v" style="font-size:9cqw">${short(CH.replies)}</div><div class="k">from Claude</div></div>
+  </div>
+  <div class="grow"></div>
+  ${CH.title ? `<div class="in" style="--d:6"><div class="small">It was called</div><div class="h h3" style="margin-top:1cqw">“${esc(CH.title)}”</div><div class="small" style="margin-top:1cqw">started ${dateName(CH.date)}</div></div>` : ""}`);
+
+// 12b Awards
+ROAST = () => D.earliest && parseInt(D.earliest.time) >= 10 && /AM/.test(D.earliest.time)
+  ? `Nothing before ${D.earliest.time}, all year. Mornings are a rumour.`
+  : `Awards nobody asked for, handed out with zero ceremony.`;
+const bestMonth = D.monthly.indexOf(Math.max(...D.monthly));
+const awards = [];
+if (D.latest) awards.push(["moon", "#6a4dff", "Night Shift", D.latest.time, `your latest prompt, ${dateName(D.latest.date)}`]);
+if (D.earliest) {
+  const h = parseInt(D.earliest.time);
+  const late = /AM/.test(D.earliest.time) && h >= 10 && h < 12;
+  awards.push(["sun", "#ffd84d", late ? "Late Starter" : "Early Bird", D.earliest.time,
+    late ? (D.latest ? `not one prompt between ${D.latest.time} and this, all year` : "you never once started earlier")
+         : `your earliest start, ${dateName(D.earliest.date)}`]);
+}
+awards.push(["cal", "#9be86a", "Month of the Year", MONTHS[bestMonth], `${fmt(D.monthly[bestMonth])} prompts`]);
+if (D.tools[0]) awards.push(["bolt", "#ff8a4c", "Tool of the Year", D.tools[0].name, `${short(D.tools[0].count)} calls`]);
+add("#1c1c1c", "#c3b4ff", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">The awards</div>
+  <div class="h h2 in" style="--d:1;margin-top:4cqw">And the trophies go to…</div>
+  <div class="awards">${awards.map(([ic, col, k, val, sub], i) => `<div class="award pop" style="--d:${i + 2}">
+    <div class="medal" style="background:${col};color:#1c1c1c;box-shadow:0 0 4cqw ${col}88">${MEDAL[ic]}</div>
+    <div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${esc(sub)}</div></div>`).join("")}</div>
+  <div class="grow"></div>`);
+
+// 13 Archetype
+ROAST = () => ({
+  Operator: "Translation: you use a frontier AI as a very expensive shell script.",
+  Builder: "Translation: you'd rather ship than think. Bold strategy.",
+  Explorer: "Translation: 90% reading, 10% doing. Classic.",
+  Conductor: "Translation: middle management, but for AIs.",
+  Connector: "Translation: you gave an AI the keys to everything. Brave.",
+})[D.archetype.split(" ").pop()] || "A personality. Technically.";
+const mix = Object.entries(D.toolMix).sort((a, b) => b[1] - a[1]);
+const mixName = { build: "Writing files", explore: "Reading & research", run: "Running commands", delegate: "Running agents", connect: "Using other apps" };
+add("#1c1c1c", "#f4f1ea", `${auraHTML("top")}
+  <div class="eyebrow in" style="--d:0">Your Claude personality</div>
+  <div class="orb pop" style="--d:1;color:#ffd56b"><i></i><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+  <div class="h pop" style="--d:2;margin-top:14cqw;font-size:9cqw;line-height:1.04;text-shadow:0 0 5cqw rgba(255,255,255,.3)">${esc(D.archetype)}</div>
+  <p class="p in" style="--d:3;margin-top:4cqw">${esc(D.archetypeLine)}</p>
+  <div class="grow"></div>
+  <div class="chips in" style="--d:4">${mix.filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${mixName[k]} ${v}%</span>`).join("")}</div>`, { onEnter: el => confetti(el, 90) });
+
+// 14 Summary
+ROAST = () => `Claude's most demanding customer of ${yearLabel()}. Respect, honestly.`;
+const ICON_REPLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
+const topList = D.projects.length ? D.projects : D.tools;
+add("#1c1c1c", "#ff8f7e", `
+  <div class="hero in" style="--d:0">
+    ${auraHTML("hero")}
+    <div class="hero-in">
+      <div class="eyebrow" style="font-size:3cqw">${name ? name + "'s " : ""}${yearLabel()} Claude Wrapped</div>
+      <div class="hero-name">${esc(D.archetype)}</div>
+      ${vsShort ? `<div class="hero-chip"><span>${vsShort.replace("More Claude per day than", "More per day than").replace(" developers", " devs")}</span></div>` : ""}
+    </div>
+  </div>
+  <div class="cols in" style="--d:2">
+    <div><div class="k">Top models</div><ol>${D.models.slice(0, 3).map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}</li>`).join("")}</ol></div>
+    <div><div class="k">${D.projects.length ? "Top projects" : "Top tools"}</div><ol>${topList.slice(0, 3).map((p, i) => `<li><b>${i + 1}</b>${esc(p.name)}</li>`).join("")}</ol></div>
+  </div>
+  <div class="cols stats in" style="--d:3">
+    <div><div class="k">Prompts</div><div class="v">${fmt(D.prompts)}</div></div>
+    <div><div class="k">Tokens</div><div class="v">${short(tok.total)}</div></div>
+    <div><div class="k">Active days</div><div class="v">${fmt(D.activeDays)}</div></div>
+    <div><div class="k">API value</div><div class="v">$${short(D.apiValue)}</div></div>
+  </div>
+  <div class="grow"></div>
+  <div class="actions in" style="--d:5">
+    <button class="btn round" id="replay" aria-label="Replay">${ICON_REPLAY}</button>
+    <button class="btn primary" id="save">Share this story</button>
+  </div>`, { last: true, onEnter: el => confetti(el, 50) });
+
+// ---------- player ----------
+const slidesEl = $("#slides"), barsEl = $("#bars"), card = $("#card"), backdrop = $("#backdrop");
+S.forEach((s, i) => {
+  const el = document.createElement("section");
+  el.className = "slide" + (s.darkText ? " dark-text" : "") + (s.interactive ? " interactive" : "");
+  el.style.background = s.bg; el.style.color = s.fg; el.style.setProperty("--a", s.fg);
+  let html = s.html + (s.roast ? `<div class="roastbar">${FLAME}${s.roast}</div>` : "");
+  if (!HAS_CLAUDE) html = html.replace(/Claude Code/g, "Codex").replace(/\bClaude\b/g, "Codex");
+  el.innerHTML = html;
+  slidesEl.appendChild(el); s.el = el;
+  barsEl.insertAdjacentHTML("beforeend", "<i><b></b></i>");
+});
+const bars = [...barsEl.children].map(i => i.firstChild);
+const DUR = 7000;
+let cur = -1, t0 = 0, elapsed = 0, paused = false, raf;
+
+function go(i) {
+  if (i < 0) i = 0;
+  if (i >= S.length) return;
+  if (cur >= 0) S[cur].el.classList.remove("on");
+  // reset animations by re-inserting
+  const s = S[i];
+  s.el.classList.remove("on"); void s.el.offsetWidth;
+  s.el.querySelectorAll(".stack i, .hours i, .months i").forEach(x => { x.style.width = ""; x.style.height = ""; });
+  cur = i;
+  s.el.classList.add("on");
+  // Fit big numbers and one-line headlines at their final value, then count up.
+  s.el.querySelectorAll(".big, .mid, .fit").forEach(fit);
+  s.el.querySelectorAll("[data-count]").forEach(countUp);
+  sfx("whoosh");
+  if (s.el.querySelector(".big, .mid")) sfx("pop", .45);
+  if (ROASTING && s.roast) sfx("roast", 1.15);
+  if (s.onEnter) setTimeout(() => s.onEnter(s.el), 250);
+  bars.forEach((b, k) => b.style.width = k < i ? "100%" : "0%");
+  elapsed = 0; t0 = performance.now();
+}
+const lvlBuf = new Uint8Array(256);
+function tick(t) {
+  if (AU.an && AU.on) {
+    AU.an.getByteTimeDomainData(lvlBuf);
+    let sum = 0; for (let k = 0; k < lvlBuf.length; k++) { const d = (lvlBuf[k] - 128) / 128; sum += d * d; }
+    const lvl = Math.min(1, Math.sqrt(sum / lvlBuf.length) * 4);
+    AU.lvl += (lvl - AU.lvl) * (lvl > AU.lvl ? .35 : .08);
+    card.style.setProperty("--pulse", AU.lvl.toFixed(3));
+  }
+  if (!paused && cur >= 0 && !S[cur].last && !S[cur].hold) {
+    const k = Math.min(1, (elapsed + t - t0) / DUR);
+    bars[cur].style.width = k * 100 + "%";
+    if (k >= 1) go(cur + 1);
+  } else if (S[cur] && S[cur].last) bars[cur].style.width = "100%";
+  raf = requestAnimationFrame(tick);
+}
+function setPaused(p) {
+  if (p === paused) return;
+  if (p) elapsed += performance.now() - t0; else t0 = performance.now();
+  paused = p;
+  $("#pause").innerHTML = p
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5Z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+  $("#pause").setAttribute("aria-label", p ? "Play" : "Pause");
+}
+// Tap left/right; hold to pause.
+let holdT, held = false;
+function bindTap(el, dir) {
+  el.addEventListener("pointerdown", () => { held = false; holdT = setTimeout(() => { held = true; setPaused(true); }, 220); });
+  el.addEventListener("pointerup", () => { clearTimeout(holdT); if (held) { setPaused(false); return; } go(cur + dir); });
+  el.addEventListener("pointerleave", () => { clearTimeout(holdT); if (held) setPaused(false); held = false; });
+}
+bindTap($("#tapL"), -1); bindTap($("#tapR"), 1);
+card.addEventListener("pointermove", e => {
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", ((e.clientX - r.left) / r.width - .5).toFixed(3));
+  card.style.setProperty("--my", ((e.clientY - r.top) / r.height - .5).toFixed(3));
+});
+addEventListener("resize", () => S[cur] && S[cur].el.querySelectorAll(".big, .mid, .fit").forEach(fit));
+$("#pause").onclick = () => setPaused(!paused);
+addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") go(cur + 1);
+  else if (e.key === "ArrowLeft") go(cur - 1);
+  else if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
+});
+$("#who").textContent = D.name ? D.name + " · " + yearLabel() : BRAND + " Wrapped";
+document.title = BRAND + " Wrapped";
+
+// Sound: starts on the first tap or key (browsers block sound before that). Remembered per browser.
+const soundBtn = $("#soundBtn");
+function paintSound() { soundBtn.innerHTML = AU.on ? ICON_SOUND_ON : ICON_SOUND_OFF; soundBtn.setAttribute("aria-label", AU.on ? "Mute" : "Unmute"); }
+paintSound();
+if (!SND) soundBtn.remove();
+addEventListener("pointerdown", audioStart, true);
+addEventListener("keydown", audioStart, true);
+soundBtn.onclick = e => {
+  e.stopPropagation();
+  AU.on = !AU.on; paintSound();
+  try { localStorage.setItem("claude-wrapped-sound", AU.on ? "on" : "off"); } catch (err) {}
+  if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
+  if (AU.on) bedPlay(); else bedStop();
+};
+
+// Roast mode: a punchline on every slide, 8-bit music, and a rimshot.
+const roastBtn = $("#roastBtn");
+function setRoast(on) {
+  ROASTING = on;
+  card.classList.toggle("roast-on", on);
+  roastBtn.classList.toggle("is-on", on);
+  roastBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  if (AU.started) bedPlay();
+  toast(on ? "Roast mode: on" : "Roast mode: off");
+}
+roastBtn.onclick = e => { e.stopPropagation(); setRoast(!ROASTING); if (ROASTING) sfx("roast", .1); go(cur); };
+S[0].el.querySelectorAll("[data-mode]").forEach(b => b.onclick = e => {
+  e.stopPropagation(); audioStart();
+  setRoast(b.dataset.mode === "roast");
+  go(1);
+});
+// The summary slide sits above the tap zones so its buttons work.
+S[S.length - 1].el.style.zIndex = 15;
+S[S.length - 1].el.querySelector("#replay").onclick = () => go(0);
+// Interactive slides sit above the tap zones: tapping their background still navigates.
+S.forEach(s => { if (s.interactive) s.el.addEventListener("click", e => {
+  if (e.target.closest("button")) return;
+  const r = s.el.getBoundingClientRect();
+  if (e.clientX - r.left < r.width * 0.3) go(cur - 1); else if (!s.hold) go(cur + 1);
+}); });
+S[S.length - 1].el.querySelector("#save").onclick = saveImage;
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- share image (drawn by hand, 1080×1920) ----------
+async function saveImage() {
+  setPaused(true);
+  try { await Promise.all(["700 80px Unbounded", "600 40px Unbounded", "700 50px Rubik", "500 40px Rubik"].map(f => document.fonts.load(f))); } catch (e) {}
+  const W = 1080, H = 1920, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const ACC = "#ff8f7e", INK = "#1c1c1c", CREAM = "#f4f1ea";
+  const DISP = '"Unbounded", "Arial Black", sans-serif', BODY = '"Rubik", -apple-system, Helvetica, Arial, sans-serif';
+  const font = (w, sz, fam = BODY) => x.font = `${w} ${sz}px ${fam}`;
+  const clip = (t, max) => { let s = t; while (x.measureText(s).width > max && s.length > 2) s = s.slice(0, -1); return s === t ? t : s.trimEnd() + "…"; };
+  x.fillStyle = INK; x.fillRect(0, 0, W, H);
+  // heat-map aura behind the top panel
+  const heat = (cx, cy, r, hue) => {
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    [[0, "#ff4f86"], [.15, "#ff8a4c"], [.29, "#ffd84d"], [.43, "#9be86a"], [.56, "#3fd8c4"], [.7, "#3b8bff"], [.83, "#6a4dff"], [1, "rgba(106,77,255,0)"]]
+      .forEach(([o, col]) => g.addColorStop(o, col));
+    x.save(); x.filter = `blur(36px) hue-rotate(${hue}deg) saturate(1.15)`; x.fillStyle = g;
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.restore();
+  };
+  x.save(); x.beginPath(); x.roundRect(60, 60, W - 120, 860, 44); x.clip();
+  x.fillStyle = "#26201f"; x.fillRect(0, 0, W, 980);
+  heat(230, 180, 760, 0); heat(960, 860, 700, 150); heat(1000, 40, 420, 60);
+  x.restore();
+  // dark inner panel with the personality
+  const PX = 150, PY = 170, PW = W - 300, PH = 640;
+  x.fillStyle = INK; x.beginPath(); x.roundRect(PX, PY, PW, PH, 26); x.fill();
+  x.textAlign = "center"; x.fillStyle = ACC;
+  font(600, 36, DISP); x.fillText(`${D.name ? D.name + "'s " : ""}${yearLabel()} ${BRAND} Wrapped`, W / 2, PY + 120);
+  font(700, 80, DISP);
+  const lines = []; let line = "";
+  for (const w of D.archetype.split(" ")) {
+    const t = line ? line + " " + w : w;
+    if (x.measureText(t).width > PW - 90 && line) { lines.push(line); line = w; } else line = t;
+  }
+  lines.push(line);
+  let y = PY + PH / 2 - (lines.length - 1) * 48 + 20;
+  x.save(); x.shadowColor = "rgba(255,143,126,.55)"; x.shadowBlur = 40;
+  lines.forEach((l, k) => x.fillText(l, W / 2, y + k * 96)); x.restore();
+  const chipText = vsShort && vsShort.replace("More Claude per day than", "More per day than").replace(" developers", " devs");
+  if (chipText) {
+    font(600, 34); const cw = x.measureText(chipText).width + 60, cy = PY + PH - 110;
+    x.fillStyle = ACC; x.beginPath(); x.roundRect(W / 2 - cw / 2, cy, cw, 66, 33); x.fill();
+    x.fillStyle = INK; x.fillText(chipText, W / 2, cy + 45);
+  }
+  // two Top lists
+  x.textAlign = "left"; x.fillStyle = ACC;
+  const P = 90, colW = (W - P * 2) / 2;
+  const lists = [["Top models", D.models.slice(0, 3).map(m => m.name)],
+    [D.projects.length ? "Top projects" : "Top tools", (D.projects.length ? D.projects : D.tools).slice(0, 3).map(p => p.name)]];
+  let top = 1040;
+  lists.forEach(([k, arr], i) => {
+    const cx = P + i * colW;
+    font(500, 40); x.fillText(k, cx, top);
+    arr.forEach((t, j) => {
+      font(700, 50); x.fillText(String(j + 1), cx, top + 82 + j * 70);
+      x.fillText(clip(t, colW - 80), cx + 48, top + 82 + j * 70);
+    });
+  });
+  // stats
+  top = 1400;
+  [["Prompts", fmt(D.prompts)], ["Tokens", short(tok.total)], ["Active days", fmt(D.activeDays)], ["API value", "$" + short(D.apiValue)]].forEach(([k, v], i) => {
+    const cx = P + (i % 2) * colW, yy = top + Math.floor(i / 2) * 190;
+    font(500, 40); x.fillText(k, cx, yy);
+    font(700, 84, DISP); x.fillText(v, cx, yy + 100);
+  });
+  // footer: mark + skill name
+  x.fillStyle = ACC; x.beginPath(); x.arc(P + 44, H - 120, 44, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = INK; x.lineWidth = 9; x.lineCap = "round"; x.beginPath();
+  [[0, -26, 0, 26], [-26, 0, 26, 0], [-18, -18, 18, 18], [18, -18, -18, 18]].forEach(([a, b, c2, d]) => { x.moveTo(P + 44 + a, H - 120 + b); x.lineTo(P + 44 + c2, H - 120 + d); });
+  x.stroke();
+  x.textAlign = "right"; x.fillStyle = ACC; font(700, 40, DISP); x.fillText("/CLAUDE-WRAPPED", W - P, H - 106);
+  x.textAlign = "left";
+  // film grain
+  const img = x.getImageData(0, 0, W, H), px = img.data;
+  for (let k = 0; k < px.length; k += 4) { const n = (Math.random() - .5) * 22; px[k] += n; px[k + 1] += n; px[k + 2] += n; }
+  x.putImageData(img, 0, 0);
+  // Show the image: right-click or long-press saves it anywhere. The Download button uses the
+  // artifact viewer's downloads capability when this page is published as a Claude artifact,
+  // and a plain browser download when the file is opened locally.
+  const url = c.toDataURL("image/png");
+  const file = `${BRAND.toLowerCase()}-wrapped-${yearLabel()}.png`;
+  const ov = document.createElement("div");
+  ov.className = "shot";
+  ov.innerHTML = `<img alt="Your Claude Wrapped card" src="${url}"><p>Right-click or long-press the image to save it</p>
+    <div class="shot-actions"><button class="btn primary" data-a="dl">Download</button><button class="btn ghost" data-a="close">Close</button></div>`;
+  const dlBtn = ov.querySelector('[data-a="dl"]');
+  ov.querySelector('[data-a="close"]').onclick = () => ov.remove();
+  dlBtn.onclick = async () => {
+    if (!window.claude || !window.claude.use) {
+      const a = document.createElement("a");
+      a.href = url; a.download = file;
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    const downloads = await window.claude.use("downloads");
+    if (!downloads) { dlBtn.remove(); toast("Right-click or long-press the image to save it"); return; }
+    try {
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      const res = await downloads.save({ filename: file, data: blob });
+      if (res.status === "saved") toast("Image saved");
+    } catch (e) {
+      if (e && e.code === "declined") return;
+      if (e && e.code === "rate_limited") { toast("One moment, then try again"); return; }
+      dlBtn.remove(); toast("Right-click or long-press the image to save it");
+    }
+  };
+  document.body.appendChild(ov);
+}
+
+go(0);
+raf = requestAnimationFrame(tick);
+</script>
+</body>
+</html>
