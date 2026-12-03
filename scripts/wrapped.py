@@ -65,8 +65,9 @@ TOOL_GROUPS = {
     "delegate": {"Agent", "Task", "Workflow", "SendMessage"},
 }
 
-NICE_MCP = {"Claude_Browser": "Claude's browser", "claude-in-chrome": "Chrome", "computer-use": "Your Mac (computer use)",
-            "after-effects": "After Effects", "claude-artifacts": "Artifacts"}
+NICE_MCP = {"Claude_Browser": "Claude's browser", "claude-in-chrome": "Chrome", "computer-use": "Your Mac",
+            "after-effects": "After Effects", "claude-artifacts": "Artifacts",
+            "DaVinci_Resolve": "DaVinci Resolve", "DaVinci_Resolve_Studio": "DaVinci Resolve", "blender": "Blender"}
 
 # Tools that send a message to another person (Slack, email, chat apps, comments). Drafts don't count.
 _SEND_VERB = re.compile(r"send|post|reply|forward|schedule", re.I)
@@ -97,6 +98,14 @@ def sent_message(name, inp):
                 break
     return app, text
 
+
+# Apps Claude drove by running commands (scripts, osascript), not through a connector. Counted as "other apps" too.
+OUTSIDE_APPS = [
+    ("After Effects", re.compile(r"osascript[^\n]*(After Effects|DoScriptFile)|\baerender\b|AfterFX", re.I)),
+    ("DaVinci Resolve", re.compile(r"DaVinciResolveScript|DaVinci Resolve\.app|fusionscript", re.I)),
+    ("Blender", re.compile(r"(^|[\s/;&|])blender\s+(-b|--background|-P|--python)|Blender\.app/Contents/MacOS/Blender", re.I)),
+    ("Photoshop", re.compile(r"osascript[^\n]*Photoshop", re.I)),
+]
 
 INTERNAL_TOOLS = {"ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "ExitPlanMode", "EnterPlanMode"}
 
@@ -349,6 +358,7 @@ def collect(root, year):
         "sent": collections.Counter(),
         "sent_swears": 0,
         "sent_ids": set(),
+        "tool_seen": set(),
         "openers": collections.Counter(),
         "questions": 0,
         "exclaims": 0,
@@ -382,6 +392,7 @@ def collect(root, year):
     }
     seen_msg = set()
     seen_prompt = set()
+    seen_tool = set()
     titles = {}
     roots = {}
     files = sorted(root.rglob("*.jsonl")) if root and root.exists() else []
@@ -475,6 +486,11 @@ def collect(root, year):
                         continue
                     name = b.get("name", "")
                     inp = b.get("input") or {}
+                    tid = b.get("id")
+                    if tid:
+                        if tid in seen_tool:
+                            continue   # the same tool call can sit in more than one log record
+                        seen_tool.add(tid)
                     if name.startswith("mcp__ccd_") or name in INTERNAL_TOOLS:
                         continue  # the app's own plumbing, not work
                     sent = sent_message(name, inp)
@@ -483,10 +499,15 @@ def collect(root, year):
                         S["sent"][sent[0]] += 1
                         if sent[1] and _PHRASE_RE["swear"].search(sent[1]):
                             S["sent_swears"] += 1
+                    if name == "Bash" and isinstance(inp, dict):
+                        cmd = str(inp.get("command", ""))
+                        for label, rx in OUTSIDE_APPS:
+                            if rx.search(cmd):
+                                S["mcp"][label] += 1
                     if name.startswith("mcp__"):
                         server = name.split("__")[1] if name.count("__") >= 2 else name
                         if re.match(r"^[0-9a-f]{8}-", server):
-                            server = "Claude.ai connectors"
+                            server = "Claude.ai apps"
                         else:
                             server = NICE_MCP.get(server, server.replace("plugin_", "").replace("_", " ").replace("-", " ").strip().title())
                         S["mcp"][server] += 1
@@ -537,6 +558,10 @@ def _codex_tool(S, name, src, sid, call_id, cwd, day=None):
     """Count one Codex tool call (src is its raw input or arguments text)."""
     if name in CODEX_SKIP:
         return
+    tk = f"{sid}:{call_id}:{name}"
+    if tk in S["tool_seen"]:
+        return
+    S["tool_seen"].add(tk)
     sent = sent_message(name, {"message": src} if isinstance(src, str) else src)
     key = f"{sid}:{call_id}:{name}"
     if sent and key not in S["sent_ids"]:
@@ -851,7 +876,7 @@ def summarize(S, year, name, hide_projects):
         "tools": [{"name": k, "count": v} for k, v in tools_clean.most_common(6)],
         "toolCalls": sum(S["tools"].values()),
         "skills": [{"name": k, "count": v} for k, v in S["skills"].most_common(5)],
-        "mcp": [{"name": k, "count": v} for k, v in S["mcp"].most_common(5)],
+        "mcp": [{"name": k, "count": v} for k, v in S["mcp"].most_common(6)],
         "projects": [] if hide_projects else [{"name": k, "score": v} for k, v in S["projects"].most_common(5)],
         "projectCount": len(S["projects"]),
         "filesEdited": len(S["files_touched"]),
