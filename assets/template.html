@@ -261,6 +261,17 @@
   .modepick .nice { background: var(--cream); color: var(--ink); }
   .modepick .hot { background: #ff8a7a; color: var(--ink); }
 
+
+  /* Personality wheels: a slot-machine picker that lands on yours, with the others still visible */
+  .picker { position: relative; display: flex; gap: 2cqw; justify-content: center; margin-top: 6cqw; width: 100%; }
+  .wheel { position: relative; height: 42cqw; overflow: hidden; perspective: 70cqw;
+    -webkit-mask-image: linear-gradient(transparent 0, #000 30%, #000 70%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 30%, #000 70%, transparent 100%); }
+  .wheel .it { position: absolute; left: 0; right: 0; top: 50%; height: 11cqw; margin-top: -5.5cqw; display: grid; place-items: center;
+    font-weight: 700; font-size: 4.8cqw; letter-spacing: -.02em; white-space: nowrap; opacity: 0; will-change: transform, opacity; }
+  .wheel .it.won { color: #ffd56b; text-shadow: 0 0 4cqw rgba(255,213,107,.6); }
+  .pickband { position: absolute; left: 0; right: 0; top: 50%; height: 12.5cqw; margin-top: -6.25cqw; border-radius: 4cqw; pointer-events: none;
+    box-shadow: inset 0 0 0 .45cqw rgba(255,213,107,.65), 0 0 6cqw rgba(255,213,107,.18); }
+
   @media (prefers-reduced-motion: reduce) {
     .roast-on .slide.on .roastbar { animation: none; opacity: 1; transform: none; }
     .slide.on { animation: none; }
@@ -420,6 +431,37 @@ function bedStop() {
 const ICON_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>';
 
+
+// ---------- personality wheels ----------
+const PICK_ROW = 11;   // row height in cqw
+function pickerDraw(w, pos) {
+  const items = w._items || (w._items = [...w.querySelectorAll(".it")]), n = items.length;
+  items.forEach((it, i) => {
+    let d = ((i - pos) % n + n) % n; if (d > n / 2) d -= n;
+    const a = Math.abs(d);
+    it.style.opacity = Math.max(0, 1 - a * .45).toFixed(3);
+    it.style.transform = `translateY(${(d * PICK_ROW).toFixed(2)}cqw) rotateX(${(-d * 30).toFixed(1)}deg) scale(${(1 - a * .1).toFixed(3)})`;
+  });
+}
+function spinPicker(el) {
+  cancelAnimationFrame(el._spin);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cfg = [...el.querySelectorAll(".wheel")].map((w, k) => ({ w, n: w.querySelectorAll(".it").length, to: +w.dataset.to, loops: k ? 4 : 3, dur: k ? 3200 : 2600, landed: false }));
+  cfg.forEach(c => { c.w.querySelectorAll(".it").forEach(it => it.classList.remove("won")); pickerDraw(c.w, 0); });
+  const t0 = performance.now();
+  const step = now => {
+    let done = true;
+    cfg.forEach(c => {
+      const k = reduce ? 1 : Math.min(1, (now - t0) / c.dur), e = 1 - Math.pow(1 - k, 4);
+      pickerDraw(c.w, e * (c.to + c.loops * c.n));
+      if (k < 1) done = false;
+      else if (!c.landed) { c.landed = true; c.w._items[c.to].classList.add("won"); sfx("pop"); }
+    });
+    if (!done) el._spin = requestAnimationFrame(step);
+  };
+  el._spin = requestAnimationFrame(step);
+}
+
 // ---------- roast mode ----------
 let ROASTING = false;
 let ROAST = null;   // set before each slide: a function returning that slide's roast line
@@ -439,7 +481,7 @@ const SRC_NAMES = HAS_CLAUDE && HAS_CODEX ? "Claude Code and Codex" : HAS_CODEX 
 const tok = D.tokens;
 
 // 1 Intro
-ROAST = () => `Let's see what Claude has had to put up with this year.`;
+ROAST = () => `Okay, let's see what you put Claude through this year.`;
 add("#1c1c1c", "#c3b4ff", `${auraHTML("both")}
   <div class="grow"></div>
   <div class="eyebrow in" style="--d:0">${name ? name + "'s" : "Your"} ${yearLabel()}</div>
@@ -454,7 +496,7 @@ add("#1c1c1c", "#c3b4ff", `${auraHTML("both")}
   ${sticker("Sound<br>on for<br>this one", "", "", "right:7cqw;top:25cqw;color:#ffd56b", 10, 1.4)}`, { interactive: true });
 
 // 2 Days together
-ROAST = () => `${D.activeDays} days with Claude and a best streak of ${D.streak}. Commitment issues, much?`;
+ROAST = () => `${D.activeDays} days, best streak ${D.streak}. You see Claude more than some of your friends.`;
 add("#1b2016", "#dcf26a", `${auraHTML("top")}
   <div class="eyebrow in" style="--d:0">${dateName(D.range[0])} — ${dateName(D.range[1])}</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">You and Claude showed up together on</div>
@@ -468,7 +510,7 @@ add("#1b2016", "#dcf26a", `${auraHTML("top")}
   </div>`);
 
 // 3 Conversation
-ROAST = () => `Claude sent ${Math.round(D.replies / Math.max(D.prompts, 1))} messages for every one of yours. One of you won't stop talking, and it's not you.`;
+ROAST = () => `Claude sent ${Math.round(D.replies / Math.max(D.prompts, 1))} messages for every one of yours. It really doesn't know when to stop.`;
 add("#1c1c1c", "#ff8f7e", `${auraHTML("bottom")}
   <div class="eyebrow in" style="--d:0">The conversation</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">You sent</div>
@@ -484,8 +526,8 @@ add("#1c1c1c", "#ff8f7e", `${auraHTML("bottom")}
 if (HAS_CLAUDE && HAS_CODEX) {
   const cp = SRC["Claude Code"].prompts, xp = SRC["Codex"].prompts, tot = Math.max(cp + xp, 1);
   const cShare = Math.round(cp * 100 / tot), xShare = 100 - cShare;
-  ROAST = () => cShare >= 50 ? `You cheated on Claude with Codex ${fmt(xp)} times. Claude saw the receipts.`
-    : `More Codex than Claude? This Wrapped is awkward for everyone.`;
+  ROAST = () => cShare >= 50 ? `You cheated on Claude with Codex ${fmt(xp)} times. It knows.`
+    : `More Codex than Claude? Awkward. This is literally Claude Wrapped.`;
   add("#1c1c1c", "#80ead4", `${auraHTML("both")}
   <div class="eyebrow in" style="--d:0">Claude vs. Codex</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">${cShare >= 50 ? "Claude was the main one." : "Codex got more of you."}</div>
@@ -503,9 +545,9 @@ if (HAS_CLAUDE && HAS_CODEX) {
 
 // 3b How you talk
 ROAST = () => (D.phrases.thanks || 0) === 0 && (D.phrases.please || 0) > 0
-  ? `${fmt(D.phrases.please)} pleases, zero thank-yous. Claude is basically your unpaid intern.`
-  : (D.phrases.thanks || 0) > 0 ? `${fmt(D.phrases.thanks)} thank-yous. Suspiciously polite. What do you want?`
-  : `Not one please, not one thanks. Straight to business. Cold.`;
+  ? `${fmt(D.phrases.please)} pleases and not one thank you. You treat Claude like an intern.`
+  : (D.phrases.thanks || 0) > 0 ? `${fmt(D.phrases.thanks)} thank-yous. Suspiciously nice. What are you after?`
+  : `No please, no thanks. Straight to business. Cold.`;
 const ph = D.phrases || {};
 const thanks = ph.thanks || 0, please = ph.please || 0;
 const politeLine = thanks === 0 && please > 0 ? "…and <b>thank you</b> zero times. Claude isn't keeping score. (It is a little.)"
@@ -531,8 +573,8 @@ if (D.promptWords) add("#221a22", "#ffa3d4", `${auraHTML("right")}
   ${thanks === 0 && please > 0 ? sticker("Rude?<br>Efficient.", "", "", "left:1.5cqw;top:15cqw;color:#dcf26a;width:19cqw;height:19cqw", -12, 1.3) : ""}`);
 
 // 3c Patience
-ROAST = () => D.stops > 10 ? `${fmt(D.stops)} times you hit stop. Claude flinches when you reach for Escape.`
-  : `Only ${fmt(D.stops)} stops. Either you're very patient or you weren't watching.`;
+ROAST = () => D.stops > 10 ? `${fmt(D.stops)} times you hit stop mid-sentence. Rude.`
+  : `Only ${fmt(D.stops)} stops. Very patient. Or you weren't looking.`;
 const again = ph.again || 0, hype = ph.hype || 0;
 if (D.stops + again + hype > 5) add("#1c1c1c", "#ffd56b", `${auraHTML("diag")}
   <div class="eyebrow in" style="--d:0">Patience report</div>
@@ -548,32 +590,33 @@ if (D.stops + again + hype > 5) add("#1c1c1c", "#ffd56b", `${auraHTML("diag")}
 
 // 3d When it got heated: swearing, hurry-ups, apologies
 const swearN = ph.swear || 0, hurry = ph.hurry || 0, sorry = ph.sorry || 0;
+const curseTotal = (D.swears || []).reduce((a, w) => a + w.count, 0) || swearN;   // every curse word, not just messages
 const BLEEP = { fuck: "f*ck", wtf: "wtf", shit: "sh*t", damn: "damn", hell: "hell", crap: "crap", ffs: "ffs", bitch: "b*tch", ass: "a**",
   dick: "d*ck", piss: "p*ss", brit: "British swears", bc: "desi gaali", es: "mierda & co.", pt: "porra & co.", fr: "merde & co.",
   de: "sch**ße & co.", it: "c*zzo & co.", ru: "russian mat" };
-ROAST = () => swearN > 20 ? `${fmt(swearN)} prompts with swearing. Claude's therapist is booked through ${yearLabel() === "All-time" ? "forever" : +yearLabel() + 1}.`
-  : swearN > 0 ? `Only ${fmt(swearN)} swears. You're holding back, and Claude can tell.`
-  : hurry > 5 ? `"Do it fast", ${fmt(hurry)} times. Claude was already going as fast as it can.`
-  : `No swearing, no rushing. Are you even a developer?`;
+ROAST = () => swearN > 20 ? `${fmt(swearN)} messages with swearing. Claude is not okay.`
+  : swearN > 0 ? `Only ${fmt(swearN)} swears. Holding back, are we?`
+  : hurry > 5 ? `Your whole vibe: "bro just do it please". ${fmt(hurry)} times. It was already doing it.`
+  : `No swearing, no rushing. Who even are you?`;
 if (swearN + hurry + sorry > 3) add("#1c1c1c", "#ff7a6e", `${auraHTML("low")}
   <div class="eyebrow in" style="--d:0">When it got heated</div>
-  ${swearN ? `<div class="h h2 in" style="--d:1;margin-top:4cqw">You swore at Claude in</div>
-  <div class="big pop" style="--d:2;margin-top:4cqw">${N(swearN)}</div>
-  <div class="h h3 in" style="--d:3">prompts.</div>
+  ${swearN ? `<div class="h h2 in" style="--d:1;margin-top:4cqw">You cursed at Claude</div>
+  <div class="big pop" style="--d:2;margin-top:4cqw">${N(curseTotal)}</div>
+  <div class="h h3 in" style="--d:3">${curseTotal === 1 ? "time" : "times"}, in ${fmt(swearN)} ${swearN === 1 ? "message" : "messages"}.</div>
   ${(D.swears || []).length ? `<div class="chips in" style="--d:4">${D.swears.slice(0, 4).map(w => `<span class="chip">${esc(BLEEP[w.name] || w.name)} × ${fmt(w.count)}</span>`).join("")}</div>` : ""}`
   : `<div class="h h2 in" style="--d:1;margin-top:4cqw">Swear words all year:</div>
   <div class="big pop" style="--d:2;margin-top:4cqw">0</div>
   <div class="h h3 in" style="--d:3">Claude feels very safe with you.</div>`}
   <div class="grow"></div>
   <div class="facts">
-    ${hurry ? `<div class="in" style="--d:5">You told Claude to <b>hurry up</b> ${fmt(hurry)} times. <b>“Do it fast”</b> was practically a catchphrase.</div>` : ""}
+    ${hurry ? `<div class="in" style="--d:5">You told Claude to <b>hurry up</b> ${fmt(hurry)} times. Very <b>“bro just do it please”</b> of you.</div>` : ""}
     ${sorry ? `<div class="in extra" style="--d:6">You said <b>sorry</b> to Claude ${fmt(sorry)} times. Balance restored. Sort of.</div>` : ""}
     ${please ? `<div class="in extra" style="--d:7">And <b>please</b> ${fmt(please)} times, so it evens out.</div>` : ""}
   </div>
   ${swearN > 10 ? sticker("Bleep!", "", "", "right:3cqw;top:56cqw;color:#ff7a6e;width:21cqw;height:21cqw", 12, 1.3) : ""}`);
 
 // 4 Tokens
-ROAST = () => `${short(tok.total)} tokens. Somewhere, a data center is sweating.`;
+ROAST = () => `${short(tok.total)} tokens. Some data center felt that.`;
 const parts = [["Cache reads", tok.cacheRead, "#3fd8c4"], ["Cache writes", tok.cacheWrite, "#ffd84d"], ["Claude wrote", tok.output, "#ff4f86"], ["You sent fresh", tok.input, "#6a4dff"]];
 add("#141a1f", "#80ead4", `${auraHTML("top")}
   <div class="eyebrow in" style="--d:0">The fuel</div>
@@ -591,7 +634,7 @@ add("#141a1f", "#80ead4", `${auraHTML("top")}
   { onEnter: el => el.querySelectorAll(".stack i").forEach(i => i.style.width = i.dataset.w + "%") });
 
 // 4b In human terms (world context)
-ROAST = () => `${(D.wordsWritten / 40 / 60 / 2000).toFixed(1)} years of typing, outsourced. Your keyboard has taken early retirement.`;
+ROAST = () => `${(D.wordsWritten / 40 / 60 / 2000).toFixed(1)} years of typing you didn't do. Your keyboard is on holiday.`;
 const WORDS_PER_DAY_SPOKEN = 16000;   // Mehl et al., Science (2007): ~16,000 words a day
 const TYPING_WPM = 40;                // a typical typing speed
 const GATSBY = 47000;                 // The Great Gatsby, ~47,000 words
@@ -612,7 +655,7 @@ if (D.wordsWritten > 50000) add("#1c1c1c", "#c3b4ff", `${auraHTML("left")}
   <p class="small in" style="--d:7;margin-top:4cqw">2,000 work hours a year. Speech: ~16,000 words a day (Mehl et al., Science 2007). Gatsby: ~47,000 words.</p>`);
 
 // 5 API value, as a guessing game
-ROAST = () => `Nobody guesses this right. Not even your accountant.`;
+ROAST = () => `Nobody gets this right. Go on, guess.`;
 const v = D.apiValue;
 // Four close options, all exact-looking dollar figures (no rounding gives the real one away),
 // and the real one lands in a different slot depending on the number.
@@ -644,8 +687,8 @@ add("#1b2016", "#dcf26a", `${auraHTML("diag")}
 
 // 5b You vs other developers (Anthropic's published benchmark)
 ROAST = () => D.apiValue / Math.max(D.activeDays, 1) > 30
-  ? `More than 9 in 10 developers. "Normal usage" has left the chat.`
-  : `Below the 90% line. Saving tokens for a rainy day?`;
+  ? `More than 9 in 10 developers. That's a lot.`
+  : `Under the 90% line. Look at you, being sensible.`;
 // "Across enterprise deployments, the average cost is around $13 per developer per active day
 //  ... with costs remaining below $30 per active day for 90% of users." (code.claude.com/docs/en/costs)
 const AVG_DAY = 13, P90_DAY = 30;
@@ -678,7 +721,7 @@ const vsShort = !HAS_CLAUDE ? "" : perDay > P90_DAY ? "More Claude per day than 
   : perDay > AVG_DAY ? "More Claude per day than the average developer" : "Leaner than the average developer";
 
 // 6 Models
-ROAST = () => D.models[0] ? `${esc(D.models[0].name)} wrote ${pct(D.models[0].replies, D.models.reduce((a, m) => a + m.replies, 0))}% of your replies. Champagne taste.` : null;
+ROAST = () => D.models[0] ? `${esc(D.models[0].name)} wrote ${pct(D.models[0].replies, D.models.reduce((a, m) => a + m.replies, 0))}% of your replies. Fancy.` : null;
 if (D.models.length) add("#221a22", "#ffa3d4", `${auraHTML("diag")}
   <div class="eyebrow in" style="--d:0">Your top models</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">${esc(D.models[0].name)} was your ride-or-die.</div>
@@ -699,7 +742,7 @@ if (D.tools.length) add("#141a1f", "#80ead4", `${auraHTML("bottom")}
   ${D.filesEdited ? `<p class="p in extra" style="--d:8">${fmt(D.filesEdited)} different files written or edited.</p>` : ""}`);
 
 // 8 Projects
-ROAST = () => D.projects[0] ? `${esc(D.projects[0].name)} ate most of Claude's year. It knows what it did.` : null;
+ROAST = () => D.projects[0] ? `${esc(D.projects[0].name)} took most of Claude's year. You owe it a holiday.` : null;
 if (D.projects.length) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
   <div class="eyebrow in" style="--d:0">Where the work went</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your top projects</div>
@@ -710,7 +753,7 @@ if (D.projects.length) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
 // 8b The one you kept coming back to
 const CB = D.comeback;
 ROAST = () => CB.gap >= 7 ? `${CB.gap} days apart and you still went back. That's not a project, that's a situationship.`
-  : `${CB.days} separate days on ${esc(CB.name)}. At this point it's a relationship.`;
+  : `${CB.days} separate days on ${esc(CB.name)}. It's a relationship now.`;
 if (CB && CB.days >= 3) add("#221a22", "#ffa3d4", `${auraHTML("bottom")}
   <div class="eyebrow in" style="--d:0">The one you kept coming back to</div>
   <div class="h in" style="--d:1;margin-top:5cqw;font-size:8.6cqw;line-height:1.08;text-shadow:0 0 5cqw color-mix(in srgb, currentColor 40%, transparent)">${esc(CB.name)}</div>
@@ -726,7 +769,7 @@ if (CB && CB.days >= 3) add("#221a22", "#ffa3d4", `${auraHTML("bottom")}
   ${sticker("Can't<br>quit it", "", "", "right:5cqw;top:96cqw;color:#ffa3d4;width:21cqw;height:21cqw", 10, 1.3)}`);
 
 // 9 Connected apps (MCP)
-ROAST = () => `Claude has been inside ${D.mcp.length} of your other apps. It's seen things. It's not judging. Much.`;
+ROAST = () => `Claude has been inside ${D.mcp.length} of your other apps. It's seen things.`;
 if (D.mcp.length && D.mcp[0].count > 20) add("#1a1a26", "#c3b4ff", `${auraHTML("low")}
   <div class="eyebrow in" style="--d:0">Plugged in</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Claude didn't stay in the chat. It worked inside</div>
@@ -753,9 +796,9 @@ if (SENT.total) add("#1a1a26", "#c3b4ff", `${auraHTML("diag")}
 
 // 10 Clock
 ROAST = () => D.peakHour >= 16 && D.peakHour <= 19 ? `Peak hour ${hourName(D.peakHour)}: the classic "one quick thing before I log off".`
-  : D.peakHour >= 22 || D.peakHour <= 4 ? `Peak hour ${hourName(D.peakHour)}. Sleep is a suggestion, apparently.`
+  : D.peakHour >= 22 || D.peakHour <= 4 ? `Peak hour ${hourName(D.peakHour)}. Sleep is optional for you, huh.`
   : D.peakHour <= 9 ? `Peak hour ${hourName(D.peakHour)}. Who hurt you?`
-  : `Peak hour ${hourName(D.peakHour)}. A normal person with a normal schedule. Sure.`;
+  : `Peak hour ${hourName(D.peakHour)}. A totally normal schedule. Sure.`;
 const maxH = Math.max(...D.hourly, 1);
 const wd = D.peakWeekday;
 add("#1c1c1c", "#ff8f7e", `${auraHTML("top")}
@@ -797,7 +840,7 @@ add("#1b2016", "#dcf26a", `${auraHTML("right")}
 // 12 Longest session
 const CH = D.chattiest;
 const CH_SAME = CH && CH.date === D.longestSession.date && CH.title === D.longestSession.title;
-ROAST = () => `${Math.round(D.longestSession.hours)} hours in one session. Claude has seen things no model should see.`;
+ROAST = () => `${Math.round(D.longestSession.hours)} hours in one chat. Go touch grass.`;
 if (D.longestSession.hours >= 1) add("#211b17", "#ffb877", `${auraHTML("both")}
   <div class="eyebrow in" style="--d:0">The marathon</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your longest session ran</div>
@@ -808,7 +851,7 @@ if (D.longestSession.hours >= 1) add("#211b17", "#ffb877", `${auraHTML("both")}
   ${CH_SAME && CH.prompts ? `<div class="facts"><div class="in" style="--d:5">It was your chattiest too: <b>${fmt(CH.prompts)} prompts</b> from you, <b>${fmt(CH.replies)} replies</b> from Claude.</div></div>` : ""}`);
 
 // 12a The chattiest chat (when it's not the marathon)
-ROAST = () => `${fmt(CH.prompts)} prompts in one chat. Claude would like a word. Actually, ${fmt(CH.replies)} words.`;
+ROAST = () => `${fmt(CH.prompts)} prompts in one chat, ${fmt(CH.replies)} replies. What a pair.`;
 if (CH && !CH_SAME && CH.prompts >= 10) add("#1c1c1c", "#ffd56b", `${auraHTML("right")}
   <div class="eyebrow in" style="--d:0">The chattiest chat</div>
   <div class="h h2 in" style="--d:1;margin-top:4cqw">Your busiest conversation had</div>
@@ -823,8 +866,8 @@ if (CH && !CH_SAME && CH.prompts >= 10) add("#1c1c1c", "#ffd56b", `${auraHTML("r
 
 // 12b Awards
 ROAST = () => D.earliest && parseInt(D.earliest.time) >= 10 && /AM/.test(D.earliest.time)
-  ? `Nothing before ${D.earliest.time}, all year. Mornings are a rumour.`
-  : `Awards nobody asked for, handed out with zero ceremony.`;
+  ? `Nothing before ${D.earliest.time}, all year. Mornings aren't real to you.`
+  : `Awards nobody asked for.`;
 const bestMonth = D.monthly.indexOf(Math.max(...D.monthly));
 const awards = [];
 if (D.latest) awards.push(["moon", "#6a4dff", "Night Shift", D.latest.time, `your latest prompt, ${dateName(D.latest.date)}`]);
@@ -847,24 +890,35 @@ add("#1c1c1c", "#c3b4ff", `${auraHTML("top")}
 
 // 13 Archetype
 ROAST = () => ({
-  Operator: "Translation: you use a frontier AI as a very expensive shell script.",
-  Builder: "Translation: you'd rather ship than think. Bold strategy.",
-  Explorer: "Translation: 90% reading, 10% doing. Classic.",
-  Conductor: "Translation: middle management, but for AIs.",
-  Connector: "Translation: you gave an AI the keys to everything. Brave.",
+  Operator: "You use one of the smartest AIs ever built as a fancy terminal.",
+  Builder: "You'd rather ship than think. Bold.",
+  Explorer: "90% reading, 10% doing. Classic.",
+  Conductor: "You're basically a manager for robots.",
+  Connector: "You gave an AI the keys to everything. Brave.",
 })[D.archetype.split(" ").pop()] || "A personality. Technically.";
 const mix = Object.entries(D.toolMix).sort((a, b) => b[1] - a[1]);
 const mixName = { build: "Writing files", explore: "Reading & research", run: "Running commands", delegate: "Running agents", connect: "Using other apps" };
+const PERS = D.personalities || { moods: ["Night Owl", "Early Bird", "Weekend Warrior", "Daylight"], types: ["Builder", "Explorer", "Operator", "Conductor", "Connector"] };
+const archWords = D.archetype.replace(/^The /, "").split(" ");
+const archType = archWords.pop(), archMood = archWords.join(" ") || "Daylight";
+const moodIdx = Math.max(0, PERS.moods.indexOf(archMood)), typeIdx = Math.max(0, PERS.types.indexOf(archType));
 add("#1c1c1c", "#f4f1ea", `${auraHTML("top")}
   <div class="eyebrow in" style="--d:0">Your Claude personality</div>
-  <div class="orb pop" style="--d:1;color:#ffd56b"><i></i><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-  <div class="h pop" style="--d:2;margin-top:14cqw;font-size:9cqw;line-height:1.04;text-shadow:0 0 5cqw rgba(255,255,255,.3)">${esc(D.archetype)}</div>
-  <p class="p in" style="--d:3;margin-top:4cqw">${esc(D.archetypeLine)}</p>
+  <div class="picker in" style="--d:1">
+    <div class="wheel" data-to="${moodIdx}" style="width:48cqw">${PERS.moods.map(m => `<div class="it">${esc(m)}</div>`).join("")}</div>
+    <div class="wheel" data-to="${typeIdx}" style="width:34cqw">${PERS.types.map(t => `<div class="it">${esc(t)}</div>`).join("")}</div>
+    <div class="pickband"></div>
+  </div>
+  <div class="small in" style="--d:2;margin-top:2cqw">${PERS.types.length} types × ${PERS.moods.length} moods = ${PERS.types.length * PERS.moods.length} personalities</div>
+  <div class="h pop" style="--d:30;margin-top:6cqw;font-size:7.8cqw;line-height:1.06;text-shadow:0 0 5cqw rgba(255,255,255,.3)">${esc(D.archetype)}</div>
+  <p class="p in" style="--d:33;margin-top:3cqw">${esc(D.archetypeLine)}</p>
   <div class="grow"></div>
-  <div class="chips in" style="--d:4">${mix.filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${mixName[k]} ${v}%</span>`).join("")}</div>`, { onEnter: el => confetti(el, 90) });
+  <div class="chips in extra" style="--d:36">${mix.filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${mixName[k]} ${v}%</span>`).join("")}</div>`,
+  { init: el => el.querySelectorAll(".wheel").forEach(w => pickerDraw(w, 0)),
+    onEnter: el => { spinPicker(el); setTimeout(() => { if (S[cur] && S[cur].el === el) confetti(el, 90); }, 3500); } });
 
 // 14 Summary
-ROAST = () => `Claude's most demanding customer of ${yearLabel()}. Respect, honestly.`;
+ROAST = () => `You were Claude's most demanding user of ${yearLabel()}. It's not complaining. Much.`;
 const ICON_REPLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
 const topList = D.projects.length ? D.projects : D.tools;
 add("#1c1c1c", "#ff8f7e", `
@@ -873,6 +927,7 @@ add("#1c1c1c", "#ff8f7e", `
     <div class="hero-in">
       <div class="eyebrow" style="font-size:3cqw">${name ? name + "'s " : ""}${yearLabel()} Claude Wrapped</div>
       <div class="hero-name">${esc(D.archetype)}</div>
+      ${curseTotal ? `<div class="hero-chip" style="background:transparent;box-shadow:inset 0 0 0 .4cqw currentColor"><span style="color:inherit">Cursed ${fmt(curseTotal)} ${curseTotal === 1 ? "time" : "times"}</span></div>` : ""}
       ${vsShort ? `<div class="hero-chip"><span>${vsShort.replace("More Claude per day than", "More per day than").replace(" developers", " devs")}</span></div>` : ""}
     </div>
   </div>
@@ -902,6 +957,7 @@ S.forEach((s, i) => {
   if (!HAS_CLAUDE) html = html.replace(/Claude Code/g, "Codex").replace(/\bClaude\b/g, "Codex");
   el.innerHTML = html;
   slidesEl.appendChild(el); s.el = el;
+  if (s.init) s.init(el);
   barsEl.insertAdjacentHTML("beforeend", "<i><b></b></i>");
 });
 const bars = [...barsEl.children].map(i => i.firstChild);
@@ -1068,12 +1124,20 @@ async function saveImage() {
     x.fillStyle = ACC; x.beginPath(); x.roundRect(W / 2 - cw / 2, cy, cw, 66, 33); x.fill();
     x.fillStyle = INK; x.fillText(chipText, W / 2, cy + 45);
   }
+  // how many times you cursed
+  if (curseTotal) {
+    const ct = `Cursed ${fmt(curseTotal)} ${curseTotal === 1 ? "time" : "times"}`;
+    x.textAlign = "center"; font(600, 34);
+    const cw2 = x.measureText(ct).width + 60, cy2 = 948;
+    x.strokeStyle = ACC; x.lineWidth = 4; x.beginPath(); x.roundRect(W / 2 - cw2 / 2, cy2, cw2, 66, 33); x.stroke();
+    x.fillStyle = ACC; x.fillText(ct, W / 2, cy2 + 45);
+  }
   // two Top lists
   x.textAlign = "left"; x.fillStyle = ACC;
   const P = 90, colW = (W - P * 2) / 2;
   const lists = [["Top models", D.models.slice(0, 3).map(m => m.name)],
     [D.projects.length ? "Top projects" : "Top tools", (D.projects.length ? D.projects : D.tools).slice(0, 3).map(p => p.name)]];
-  let top = 1040;
+  let top = curseTotal ? 1090 : 1040;
   lists.forEach(([k, arr], i) => {
     const cx = P + i * colW;
     font(500, 40); x.fillText(k, cx, top);
