@@ -24,7 +24,7 @@ Options:
 | `--year 2025` | a different year (default: this year) |
 | `--all` | every session ever |
 | `--name "Sam"` | put a name on the cards; ask the user for it, or use the name you already know |
-| `--hide-projects` | leave project names out, for a version the user will post publicly |
+| `--hide-projects` | leave project names, session titles and most-used words out, for a version the user will post publicly |
 | `--alias old="New Name"` | merge a project that was renamed (repeatable) |
 | `--json` | also print the stats as JSON |
 | `--no-sound` | leave the music and sound effects out (a much smaller file) |
@@ -49,6 +49,7 @@ Options:
 - **Codex**: one JSONL per session. Prompts are `UserMessage` items (or `user_message` events in older logs), replies are assistant messages, tokens come from per-response usage records (cached input separated out), and tools are counted from the calls inside Codex's `exec` scripts. Helper threads (e.g. its auto-review) count as background work, not your sessions. OpenAI models are priced at list price; unknown newer ones at GPT-5's. If only Codex history exists, the page says Codex instead of Claude and skips the Claude Code cost benchmark.
 - **Kept coming back to**: the project worked on across the most separate days (from the files Claude touched, or Codex's working folder), with the longest gap between two of those days. **Chattiest chat**: the session with the most prompts plus main-thread replies; if it is also the longest session, it's folded into the marathon slide.
 - **Personality wheel**: two wheels (mood: Night Owl, Early Bird, Weekend Warrior, Daylight; type: Builder, Explorer, Operator, Conductor, Connector) spin and land on the user's personality, so they can see the other 19. **Cursed N times** is the total of curse words found (not just messages) and appears on the heated slide, the summary card and the share image.
+- **How you type**: median prompt length in words, longest prompt, how many prompts were questions, the word the prompt opens with most, and the 6 words used most (filler words like the/and/that skipped, a few Spanish, French, German and Hinglish ones too; swear words are masked; URLs ignored). `--hide-projects` leaves the word list out because it can contain project or client names.
 - **Hours**: time between messages in each session, with gaps over 10 minutes left out.
 - **Tokens / API value**: summed from each reply's usage block and priced with each model's public API list price, cache reads and 5-minute/1-hour cache writes included. It's an estimate of what the same work would cost on the API, not what the user paid on a subscription.
 - **Projects**: for every file Claude read or wrote, the first folder (walking down from the home folder) that looks like a project: a git repo, `package.json`, `SKILL.md`, an `.aep`/`.blend`/`.xcodeproj`, and so on. Writes count three times as much as reads.

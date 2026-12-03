@@ -11,9 +11,9 @@ It reads the session history Claude Code and Codex already keep on your computer
 - prompts you sent and replies you got
 - tokens, and what they'd have cost at API prices (as a quiz)
 - how you compare with other developers
-- Claude vs. Codex, if you use both: who got more of you
 - top models, top tools, top projects and the other apps Claude worked in
 - manners check: how often you said please and thanks
+- how you type: your typical prompt length, favourite first word, how many were questions, and the words you use most (skipped with `--hide-projects`)
 - when it got heated: how many times you cursed at Claude, in how many messages (English, Hindi, Spanish, Portuguese, French, German, Italian and Russian, shown censored; it also goes on your summary card), told it to hurry or said sorry
 - Claude did your messaging: how many messages Claude sent to real people for you (Slack, Gmail, Discord, WhatsApp…) and whether it swore in them
 - your peak hour, favourite day, year in squares and busiest day
